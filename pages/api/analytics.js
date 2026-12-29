@@ -40,6 +40,7 @@ export default async function handler(request, response) {
       history: payload.history,
       chartRange: payload.chartRange,
       fundamentals: payload.fundamentals ?? null,
+      factorGrades: payload.factorGrades ?? null,
       news: payload.news ?? null
     });
   } catch (error) {

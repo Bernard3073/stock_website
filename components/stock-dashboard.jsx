@@ -8,6 +8,8 @@ import { CandlestickChart } from "./trading-chart";
 import { FinancialsSection } from "./financials-section";
 import { TopBar } from "./top-bar";
 import { AnalystInsights } from "./analyst-insights";
+import { FactorGrades, SeekingAlphaLinks } from "./factor-grades";
+import { getSeekingAlphaLinks } from "../lib/seeking-alpha";
 import CompanyLogo from "./company-logo";
 import { NEWS_BRIEFS, BRIEF_GENERATED_AT } from "../lib/news-brief";
 
@@ -105,11 +107,13 @@ function ModalTabbedContent({
   const hasNews = newsItems.length > 0;
   const hasSignals = Array.isArray(recommendationData.signals) && recommendationData.signals.length > 0;
   const hasReasoning = Boolean(recommendationData.reasoning);
+  const factorGrades = recommendationData.factorGrades;
+  const hasSeekingAlpha = getSeekingAlphaLinks(recommendationData.symbol, false).length > 0;
 
   const tabs = [
     { id: "summary", label: "Summary", show: true },
     { id: "news", label: hasNews ? `News (${newsItems.length})` : "News", show: hasNews },
-    { id: "analysis", label: "Analysis", show: hasAnalyst || hasSignals || hasReasoning },
+    { id: "analysis", label: "Analysis", show: Boolean(factorGrades) || hasAnalyst || hasSignals || hasReasoning || hasSeekingAlpha },
     { id: "financials", label: "Financials", show: hasFundamentals }
   ].filter((t) => t.show);
 
@@ -263,6 +267,8 @@ function ModalTabbedContent({
 
         {currentTab === "analysis" && (
           <div className="modal-tab-stack">
+            <FactorGrades factors={factorGrades} />
+            <SeekingAlphaLinks symbol={recommendationData.symbol} isEquity={Boolean(factorGrades)} />
             {hasSignals && (
               <div className="recommendation-signals">
                 <h3>Key Signals</h3>
@@ -658,7 +664,9 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
         ...data.analysis,
         history: data.history,
         chartRange: data.chartRange,
+        symbol: data.symbol,
         fundamentals: data.fundamentals,
+        factorGrades: data.factorGrades,
         news: data.news || []
       });
       

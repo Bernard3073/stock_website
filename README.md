@@ -297,6 +297,12 @@ Clicking **View Analysis & Recommendation** on any stock opens a detailed panel 
 - **Latest News** (at the bottom of the modal) — up to 6 fresh headlines for the
   selected symbol pulled from Google News RSS at modal-open time. Range tab switches
   don't refetch the headlines (the chart is re-fetched with `skipNews=true`).
+- **Factor Grades** ([lib/factor-grades.js](lib/factor-grades.js)) — A+ to F for Valuation,
+  Growth, Profitability, Momentum and EPS Revisions, in the style of Seeking Alpha but
+  computed from Yahoo data on fixed (not sector-relative) scales. Equities only.
+- **Seeking Alpha links** ([lib/seeking-alpha.js](lib/seeking-alpha.js)) — links out to the
+  ticker's pages. Don't embed their articles, ratings or RSS feed: the terms prohibit
+  publishing them on a public site.
 - **Analyst Insights** ([components/analyst-insights.jsx](components/analyst-insights.jsx))
   - Recommendation badge: Strong Buy / Buy / Hold / Underperform / Sell
   - 1.0–5.0 average rating gauge with the mean position marked on a colored scale
@@ -344,9 +350,12 @@ components/
   top-bar.jsx               Sticky nav with Watchlist / Top Gainers / Most Active menus
   trading-chart.jsx         Candlestick + SMA + Volume + RSI SVG chart
   analyst-insights.jsx      Analyst rating badge, rating gauge, price targets, distribution
+  factor-grades.jsx         Factor grade list + Seeking Alpha links
   financials-section.jsx    Revenue/earnings chart, EPS table, income statement table
 lib/
   stocks.js                 Yahoo Finance data layer (quotes, history, fundamentals)
+  factor-grades.js          Valuation/Growth/Profitability/Momentum/Revisions grades
+  seeking-alpha.js          Yahoo symbol -> Seeking Alpha page links
   analytics.js              Recommendation scoring + client-side event logger
   db.js                     Turso (libSQL) — users + watchlist persistence
   auth-options.js           NextAuth providers + callbacks (Google + Credentials)
@@ -386,7 +395,7 @@ All data comes directly from Yahoo Finance's public endpoints; no API key is req
 - **Symbol search:** `query1.finance.yahoo.com/v1/finance/search`
 - **Fundamentals + analyst data:**
   `query1.finance.yahoo.com/v10/finance/quoteSummary/<symbol>` with modules
-  `incomeStatementHistory,earnings,earningsHistory,financialData,recommendationTrend` —
+  `incomeStatementHistory,earnings,earningsHistory,financialData,recommendationTrend,defaultKeyStatistics,summaryDetail,earningsTrend` —
   requires a crumb/cookie pair which is fetched and cached for an hour. If the auth fails
   the modal gracefully hides the analyst and financials sections while the rest of the
   analysis continues to work.

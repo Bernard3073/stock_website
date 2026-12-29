@@ -2732,3 +2732,109 @@ button {
     font-size: 0.62rem;
   }
 }
+
+/* Factor grades + Seeking Alpha links (Analysis tab) */
+.factor-section {
+  display: grid;
+  gap: 14px;
+}
+
+.factor-section h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-family: "Space Grotesk", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.factor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.factor-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.factor-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.factor-grade {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.factor-grade.grade-a { background: color-mix(in srgb, var(--teal) 45%, transparent); }
+.factor-grade.grade-b { background: color-mix(in srgb, var(--teal) 22%, transparent); }
+.factor-grade.grade-c { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+.factor-grade.grade-d { background: color-mix(in srgb, var(--orange) 35%, transparent); }
+.factor-grade.grade-f { background: color-mix(in srgb, var(--red) 40%, transparent); }
+.factor-grade.grade-none { background: var(--line); color: var(--muted); }
+
+.factor-body h4 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.factor-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+
+.factor-metrics dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.factor-metrics dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.factor-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sa-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sa-links a {
+  padding: 10px 14px;
+  border: 1px solid rgba(var(--ink-rgb), 0.2);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sa-links a:hover {
+  border-color: var(--teal);
+}
+
+.sa-links a:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
