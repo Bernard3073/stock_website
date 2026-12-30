@@ -12,7 +12,12 @@ export default async function handler(request, response) {
   }
   try {
     const comparison = await getPeerComparison(symbol, normalizeLang(request.query.lang));
-    response.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=7200");
+    // A stock without peers usually means Yahoo failed briefly, so do not keep that answer.
+    const looksIncomplete = comparison.fairValue && comparison.companies.length === 0;
+    response.setHeader(
+      "Cache-Control",
+      looksIncomplete ? "no-store" : "s-maxage=1800, stale-while-revalidate=7200"
+    );
     return response.status(200).json(comparison);
   } catch {
     return response.status(502).json({ message: "Peer data is unavailable right now." });
