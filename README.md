@@ -200,6 +200,9 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
   to a sort of the trending list. If the whole live feed is down, sample figures are shown
   with a notice.
 - **Watchlist** — price, change and mini chart per symbol, saved to the account.
+- **My buy / sell signals** ([components/watchlist-signals.jsx](components/watchlist-signals.jsx)) — a tab
+  for signed-in users that compares each watchlist price with its buy range: Buy in or below it, Sell
+  more than 20% above fair value, Hold between, no signal without a range.
 - **Latest news** ([components/market-news.jsx](components/market-news.jsx)) — Google News
   headlines for the top trending tickers.
 

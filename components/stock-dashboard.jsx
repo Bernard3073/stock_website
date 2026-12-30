@@ -12,6 +12,7 @@ import { MarketNews } from "./market-news";
 import { MarketStrip } from "./market-strip";
 import { Sparkline } from "./sparkline";
 import { StockTable } from "./stock-table";
+import { WatchlistSignals } from "./watchlist-signals";
 import { formatAge, formatCompact, formatMoney, formatNumber, formatPercent, getChangeTone } from "../lib/format";
 import { FactorList } from "./factor-grades";
 import { BullBearCase, RatingSummary } from "./ratings";
@@ -23,6 +24,7 @@ import CompanyLogo from "./company-logo";
 import { useI18n } from "../lib/i18n";
 
 const SYNC_DEBOUNCE_MS = 600;
+const WATCHLIST_PREVIEW = 10;
 
 function watchlistObjectToArray(map) {
   return Object.entries(map).map(([symbol, entry]) => ({
@@ -289,6 +291,7 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
   const [sparks, setSparks] = useState({});
   const [updatedAt, setUpdatedAt] = useState("");
   const [watchlist, setWatchlist] = useState({});
+  const [showFullWatchlist, setShowFullWatchlist] = useState(false);
   const [boardTab, setBoardTab] = useState("trending");
   const [symbolInput, setSymbolInput] = useState("");
   const [symbolSuggestions, setSymbolSuggestions] = useState([]);
@@ -416,9 +419,10 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
     return [
       { id: "trending", label: "Trending", stocks: board.stocks || [] },
       { id: "gainers", label: "Top Gainers", stocks: topGainers || [] },
-      { id: "actives", label: "Most Active", stocks: mostActives || [] }
+      { id: "actives", label: "Most Active", stocks: mostActives || [] },
+      { id: "signals", label: "My buy / sell signals", stocks: Object.keys(watchlist) }
     ].filter((tab) => tab.stocks.length > 0);
-  }, [board.stocks, topGainers, mostActives]);
+  }, [board.stocks, topGainers, mostActives, watchlist]);
 
   const activeBoard = useMemo(() => {
     return boardTabs.find((tab) => tab.id === boardTab) || boardTabs[0] || null;
@@ -690,6 +694,9 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
             </div>
             <p className="board-updated">{updatedAt ? t("Updated {time}", { time: updatedAt }) : ""}</p>
           </div>
+          {activeBoard?.id === "signals" ? (
+            <WatchlistSignals stocks={watchlistStocks} onSelect={loadStockRecommendation} />
+          ) : (
           <StockTable
             stocks={activeBoard ? activeBoard.stocks : []}
             sparks={sparks}
@@ -698,6 +705,7 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
             onSelect={loadStockRecommendation}
             onToggle={toggleWatchlist}
           />
+          )}
         </section>
 
         <aside className="side-column">
@@ -772,8 +780,9 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
                   {t("Your watchlist is empty. Add a symbol above, or use the star on any stock.")}
                 </p>
               ) : (
-                <ul className="watchlist-list">
-                  {watchlistStocks.map((stock) => (
+                <>
+                <ul className="watchlist-list" id="watchlist-items">
+                  {(showFullWatchlist ? watchlistStocks : watchlistStocks.slice(0, WATCHLIST_PREVIEW)).map((stock) => (
                     <li key={stock.symbol}>
                       <button
                         type="button"
@@ -802,6 +811,24 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
                     </li>
                   ))}
                 </ul>
+                {watchlistStocks.length > WATCHLIST_PREVIEW && (
+                  <button
+                    type="button"
+                    className="watchlist-toggle"
+                    aria-expanded={showFullWatchlist}
+                    aria-controls="watchlist-items"
+                    onClick={(event) => {
+                      setShowFullWatchlist(!showFullWatchlist);
+                      // Collapsing from far down the list would otherwise strand the reader below it.
+                      if (showFullWatchlist) {
+                        event.currentTarget.closest("section").scrollIntoView({ block: "start" });
+                      }
+                    }}
+                  >
+                    {showFullWatchlist ? t("Show less") : t("Show all {n}", { n: watchlistStocks.length })}
+                  </button>
+                )}
+                </>
               )}
             </>
           )}
