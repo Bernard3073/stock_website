@@ -9,7 +9,7 @@ const PARALLEL = 4; // each symbol costs the server several Yahoo requests
 const KEEP_MS = 30 * 60 * 1000; // as long as the server caches an estimate
 const ORDER = ["buy", "hold", "sell", "none", "error", "loading"];
 const FILTERS = ["buy", "hold", "sell", "none"];
-const LABELS = { buy: "Buy", hold: "Hold", sell: "Sell", none: "No signal", error: "Didn’t load" };
+export const LABELS = { buy: "Buy", hold: "Hold", sell: "Sell", none: "No signal", error: "Didn’t load" };
 
 // Outlives the component, so switching tabs does not load everything again.
 const loaded = new Map();
@@ -27,7 +27,7 @@ async function loadSignal(symbol, signal) {
   return { at: Date.now(), estimate: fairValue, name: own?.shortName || null, rating: own?.rating || null };
 }
 
-function useSignals(symbols) {
+export function useSignals(symbols) {
   const key = symbols.join(",");
   const [results, setResults] = useState(() => readLoaded(symbols));
   const [attempt, setAttempt] = useState(0);

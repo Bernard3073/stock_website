@@ -12,6 +12,7 @@ import { MarketNews } from "./market-news";
 import { MarketStrip } from "./market-strip";
 import { Sparkline } from "./sparkline";
 import { StockTable } from "./stock-table";
+import { PortfolioIdeas } from "./portfolio-ideas";
 import { WatchlistSignals } from "./watchlist-signals";
 import { formatAge, formatCompact, formatMoney, formatNumber, formatPercent, getChangeTone } from "../lib/format";
 import { FactorList } from "./factor-grades";
@@ -420,9 +421,10 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
       { id: "trending", label: "Trending", stocks: board.stocks || [] },
       { id: "gainers", label: "Top Gainers", stocks: topGainers || [] },
       { id: "actives", label: "Most Active", stocks: mostActives || [] },
-      { id: "signals", label: "My buy / sell signals", stocks: Object.keys(watchlist) }
+      { id: "signals", label: "My buy / sell signals", stocks: Object.keys(watchlist) },
+      { id: "ideas", label: "AI ideas", stocks: isAuthenticated ? Object.keys(watchlist) : [] }
     ].filter((tab) => tab.stocks.length > 0);
-  }, [board.stocks, topGainers, mostActives, watchlist]);
+  }, [board.stocks, topGainers, mostActives, watchlist, isAuthenticated]);
 
   const activeBoard = useMemo(() => {
     return boardTabs.find((tab) => tab.id === boardTab) || boardTabs[0] || null;
@@ -696,6 +698,8 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
           </div>
           {activeBoard?.id === "signals" ? (
             <WatchlistSignals stocks={watchlistStocks} onSelect={loadStockRecommendation} />
+          ) : activeBoard?.id === "ideas" ? (
+            <PortfolioIdeas watchlist={watchlist} onSelect={loadStockRecommendation} onToggle={toggleWatchlist} />
           ) : (
           <StockTable
             stocks={activeBoard ? activeBoard.stocks : []}
