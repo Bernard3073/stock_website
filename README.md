@@ -204,9 +204,9 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
   to a sort of the trending list. If the whole live feed is down, sample figures are shown
   with a notice.
 - **Watchlist** — price, change and mini chart per symbol, saved to the account.
-- **My buy / sell signals** ([components/watchlist-signals.jsx](components/watchlist-signals.jsx)) — a tab
-  for signed-in users that compares each watchlist price with its buy range: Buy in or below it, Sell
-  more than 20% above fair value, Hold between, no signal without a range.
+- **My buy / sell signals** ([lib/signal.js](lib/signal.js)) — a tab for signed-in users with one combined signal
+  per watchlist stock, also shown in the stock window. It weighs value 35%, outlook 25%, quality 20%, debt 10%
+  and headlines 10%. A stock whose price alone would be a Sell is never shown as a Buy. The cutoffs are untested.
 - **AI ideas** ([components/copy-for-claude.jsx](components/copy-for-claude.jsx)) — "Copy for Claude" copies the
   watchlist, this site's figures and instructions, then opens claude.ai to paste them. No API key needed.
   With `AI_IDEAS=on` the site can also run the analysis itself ([lib/portfolio-ideas.js](lib/portfolio-ideas.js)). That runs only on a button press, is saved per account and language, and is limited
@@ -310,6 +310,7 @@ lib/
   factor-grades.js          Grades, quant rating, bull/bear case, dividends, earnings outlook
   analytics.js              Recommendation scoring + client-side event logger
   fair-value.js             Fair value estimate + buy range
+  signal.js                 Combined Buy / Hold / Sell signal
   claude-prompt.js          Text that "Copy for Claude" puts on the clipboard
   portfolio-ideas.js        Claude API call behind the AI ideas tab (off by default)
   spark.js                  Intraday mini-chart data + index list

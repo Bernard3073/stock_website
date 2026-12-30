@@ -3173,3 +3173,14 @@ html[lang="zh-TW"] .income-table :is(th, td) { white-space: nowrap; }
   line-height: 1.5;
   resize: vertical;
 }
+
+/* Combined signal */
+.signals-table .grade-cell { padding-inline: 6px; text-align: center; }
+
+.signal-card-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 14px; font-weight: 600; }
+.signal-card-verdict .signal { font-size: 1rem; padding: 4px 16px; }
+.signal-parts { display: grid; gap: 12px; margin: 0 0 14px; padding: 0; list-style: none; }
+.signal-parts li { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 12px; }
+.signal-parts p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+.signal-parts small { color: var(--muted); }
+.signal-parts a { display: block; margin-top: 4px; color: var(--ink); font-size: 0.9rem; }

@@ -24,7 +24,8 @@ export function CopyForClaude({ stocks }) {
         name: results[stock.symbol].name || stock.shortName,
         price: stock.regularMarketPrice,
         estimate: results[stock.symbol].estimate,
-        rating: results[stock.symbol].rating
+        rating: results[stock.symbol].rating,
+        combined: results[stock.symbol].combined
       })),
       lang
     );

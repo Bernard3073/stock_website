@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatAge, formatMoney } from "../lib/format";
-import { getPriceSignal } from "../lib/fair-value";
 import { useI18n } from "../lib/i18n";
 import { CopyForClaude } from "./copy-for-claude";
-import { LABELS, useSignals } from "./watchlist-signals";
+import { getSignalState, LABELS, useSignals } from "./watchlist-signals";
 
 function Points({ title, points, onSelect }) {
   const { t } = useI18n();
@@ -42,7 +41,7 @@ function IdeaList({ ideas, watchlist, onSelect, onToggle }) {
       {ideas.map((idea) => {
         const result = results[idea.symbol];
         const estimate = result?.estimate;
-        const signal = !result ? "loading" : result.failed ? "error" : getPriceSignal(estimate);
+        const signal = getSignalState(result);
         const added = Boolean(watchlist[idea.symbol]);
         return (
           <li key={idea.symbol}>

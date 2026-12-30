@@ -22,7 +22,7 @@ export function usePeers(symbol, enabled) {
     if (!enabled) return undefined;
     const controller = new AbortController();
     setState({ status: "loading" });
-    fetch(`/api/peers?symbol=${encodeURIComponent(symbol)}&lang=${lang}`, { signal: controller.signal })
+    fetch(`/api/peers?symbol=${encodeURIComponent(symbol)}&lang=${lang}&v=2`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("failed"))))
       .then((data) => setState({ status: "done", data }))
       .catch(() => {

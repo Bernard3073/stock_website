@@ -20,6 +20,7 @@ import { BullBearCase, RatingSummary } from "./ratings";
 import { EarningsSection } from "./earnings-section";
 import { DividendsSection } from "./dividends-section";
 import { BuyRange } from "./buy-range";
+import { SignalCard } from "./signal-card";
 import { PeersSection, usePeers } from "./peers-section";
 import CompanyLogo from "./company-logo";
 import { useI18n } from "../lib/i18n";
@@ -111,6 +112,7 @@ function ModalTabbedContent({
         {currentTab === "summary" && (
           <div className="modal-tab-stack">
             <RatingSummary rating={ratings?.rating} analyst={analyst} />
+            {ratings && <SignalCard state={peers} />}
             {ratings && <BuyRange state={peers} />}
             <CandlestickChart
               history={recommendationData.history || []}

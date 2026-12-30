@@ -1,14 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { formatMoney, formatPercent } from "../lib/format";
-import { getPriceSignal } from "../lib/fair-value";
+import { formatMoney } from "../lib/format";
+import { GradeBadge } from "./factor-grades";
 import { useI18n } from "../lib/i18n";
 
 const PARALLEL = 4; // each symbol costs the server several Yahoo requests
 const KEEP_MS = 30 * 60 * 1000; // as long as the server caches an estimate
 const ORDER = ["buy", "hold", "sell", "none", "error", "loading"];
 const FILTERS = ["buy", "hold", "sell", "none"];
+export const SIGNAL_PARTS = [
+  ["price", "Value"],
+  ["quality", "Quality"],
+  ["outlook", "Outlook"],
+  ["debt", "Debt"],
+  ["news", "News"]
+];
 export const LABELS = { buy: "Buy", hold: "Hold", sell: "Sell", none: "No signal", error: "Didn’t load" };
 
 // Outlives the component, so switching tabs does not load everything again.
@@ -19,12 +26,19 @@ function readLoaded(symbols) {
   return Object.fromEntries(fresh.map((s) => [s, loaded.get(s)]));
 }
 
+/** "buy", "hold", "sell" or "none"; "loading" and "error" while there is no answer. */
+export function getSignalState(result) {
+  if (!result) return "loading";
+  return result.failed ? "error" : result.combined?.label || "none";
+}
+
+// v=2: browsers may still hold answers from before they included the signal.
 async function loadSignal(symbol, signal) {
-  const response = await fetch(`/api/peers?symbol=${encodeURIComponent(symbol)}&lang=en`, { signal });
+  const response = await fetch(`/api/peers?symbol=${encodeURIComponent(symbol)}&lang=en&v=2`, { signal });
   if (!response.ok) throw new Error("failed");
-  const { fairValue, companies } = await response.json();
+  const { fairValue, companies, signal: combined } = await response.json();
   const own = companies.find((company) => company.symbol === symbol);
-  return { at: Date.now(), estimate: fairValue, name: own?.shortName || null, rating: own?.rating || null };
+  return { at: Date.now(), estimate: fairValue, combined: combined || null, name: own?.shortName || null, rating: own?.rating || null };
 }
 
 export function useSignals(symbols) {
@@ -58,12 +72,7 @@ export function useSignals(symbols) {
   return [results, () => setAttempt((n) => n + 1)];
 }
 
-function whyNoSignal(estimate) {
-  if (!estimate) return "Funds have no buy range";
-  return estimate.reason === "disagree" ? "Estimates too far apart" : "Too little data";
-}
-
-/** Every watchlist stock's price against its estimated buy range. */
+/** Every watchlist stock's combined signal and the grades behind it. */
 export function WatchlistSignals({ stocks, onSelect }) {
   const { t } = useI18n();
   const symbols = useMemo(() => stocks.map((stock) => stock.symbol).sort(), [stocks]);
@@ -73,15 +82,18 @@ export function WatchlistSignals({ stocks, onSelect }) {
   const rows = stocks
     .map((stock) => {
       const result = results[stock.symbol];
-      const estimate = result?.estimate;
-      const signal = !result ? "loading" : result.failed ? "error" : getPriceSignal(estimate);
-      const gap = estimate?.available ? (estimate.price / estimate.fairValue - 1) * 100 : null;
-      return { stock, estimate, signal, gap, rating: result?.rating, name: result?.name };
+      return {
+        stock,
+        estimate: result?.estimate,
+        combined: result?.combined,
+        signal: getSignalState(result),
+        name: result?.name
+      };
     })
     .sort(
       (a, b) =>
         ORDER.indexOf(a.signal) - ORDER.indexOf(b.signal) ||
-        (a.gap ?? 0) - (b.gap ?? 0) ||
+        (b.combined?.score ?? 0) - (a.combined?.score ?? 0) ||
         a.stock.symbol.localeCompare(b.stock.symbol)
     );
   const count = (signal) => rows.filter((row) => row.signal === signal).length;
@@ -133,15 +145,14 @@ export function WatchlistSignals({ stocks, onSelect }) {
             <tr>
               <th scope="col">{t("Company")}</th>
               <th scope="col">{t("Signal")}</th>
+              <th scope="col">{t("Score")}</th>
+              {SIGNAL_PARTS.map(([id, label]) => <th key={id} scope="col" className="grade-cell">{t(label)}</th>)}
               <th scope="col">{t("Price")}</th>
               <th scope="col">{t("Buy range")}</th>
-              <th scope="col">{t("Fair value")}</th>
-              <th scope="col">{t("Price vs fair value")}</th>
-              <th scope="col">{t("Quant rating")}</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map(({ stock, estimate, signal, gap, rating, name }) => {
+            {shown.map(({ stock, estimate, combined, signal, name }) => {
               const range = estimate?.available;
               const shortName = [name, stock.shortName].find((text) => text && text !== stock.symbol);
               return (
@@ -158,19 +169,25 @@ export function WatchlistSignals({ stocks, onSelect }) {
                   </th>
                   <td>
                     {signal === "loading" ? "…" : <span className={`signal ${signal}`}>{t(LABELS[signal])}</span>}
-                    {signal === "none" && <small>{t(whyNoSignal(estimate))}</small>}
-                    {range && estimate.position === "below" && <small>{t("Far below, check why")}</small>}
-                    {range && (estimate.wideSpread || estimate.usesSales) && <small>{t("Low confidence")}</small>}
+                    {signal === "none" && <small>{t(estimate ? "Too little data" : "Funds have no signal")}</small>}
+                    {combined?.tooExpensive && <small>{t("Good, but expensive")}</small>}
+                    {combined?.lowConfidence && <small>{t("Low confidence")}</small>}
                   </td>
+                  <td>{combined ? combined.score.toFixed(2) : "—"}</td>
+                  {SIGNAL_PARTS.map(([id]) => {
+                    const part = combined?.parts.find((entry) => entry.id === id);
+                    return (
+                      <td key={id} className="grade-cell" title={part?.detail ? t(part.detail) : undefined}>
+                        {part?.grade ? <GradeBadge grade={part.grade} small /> : "—"}
+                      </td>
+                    );
+                  })}
                   <td>{formatMoney(estimate?.price ?? stock.regularMarketPrice)}</td>
                   <td>
                     {range
                       ? t("{low} to {high}", { low: formatMoney(estimate.low), high: formatMoney(estimate.high) })
                       : "—"}
                   </td>
-                  <td>{range ? formatMoney(estimate.fairValue) : "—"}</td>
-                  <td>{gap === null ? "—" : formatPercent(gap)}</td>
-                  <td>{rating ? <>{rating.score.toFixed(2)}<small>{t(rating.label)}</small></> : "—"}</td>
                 </tr>
               );
             })}
@@ -179,7 +196,7 @@ export function WatchlistSignals({ stocks, onSelect }) {
       </div>
 
       <p className="factor-note">
-        {t("Buy: the price is in or below the buy range. Sell: it is more than 20% above fair value. Hold: in between. These come from price alone, using rough estimates. They do not know your goals, taxes or how much you own, and are not personal advice. Read the bear case before acting.")}
+        {t("The score runs from 1 to 5: Buy from 3.5, Sell below 2.5. It weighs value 35%, outlook 25%, quality 20%, debt 10% and news 10%. A dash means there was nothing to grade. Open a stock to see why. These are untested rules based on rough estimates. They do not know your goals, taxes or how much you own, and are not personal advice.")}
       </p>
     </div>
   );
