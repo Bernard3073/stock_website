@@ -20,7 +20,6 @@ import { DividendsSection } from "./dividends-section";
 import { BuyRange } from "./buy-range";
 import { PeersSection, usePeers } from "./peers-section";
 import CompanyLogo from "./company-logo";
-import { NEWS_BRIEFS, BRIEF_GENERATED_AT } from "../lib/news-brief";
 import { useI18n } from "../lib/i18n";
 
 const SYNC_DEBOUNCE_MS = 600;
@@ -808,20 +807,6 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
           )}
           </section>
 
-          {NEWS_BRIEFS.length > 0 && (
-            <section className="side-section" aria-labelledby="brief-heading">
-              <div className="side-heading">
-                <h2 id="brief-heading">{t("Daily brief")}</h2>
-                <span>{BRIEF_GENERATED_AT}</span>
-              </div>
-              {NEWS_BRIEFS.map((brief) => (
-                <div className="brief" key={brief.label}>
-                  <h3>{t(brief.label)}</h3>
-                  <p>{(lang === "zh-TW" && brief.textZh) || brief.text}</p>
-                </div>
-              ))}
-            </section>
-          )}
         </aside>
 
         <MarketNews items={news.items} stocks={boardStocks} onSelect={loadStockRecommendation} />

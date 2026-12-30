@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "refresh-brief": "node scripts/refresh-news-brief.mjs"
+    "start": "next start"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",

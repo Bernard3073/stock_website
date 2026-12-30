@@ -187,54 +187,6 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
 - **`redirect_uri_mismatch`** from Google → the URL on your Vercel deployment isn't in
   your OAuth client's Authorized redirect URIs. Add it exactly.
 
-## Auto-refresh schedule (news brief)
-
-A GitHub Action ([.github/workflows/refresh-brief.yml](.github/workflows/refresh-brief.yml))
-runs three times a day and regenerates [lib/news-brief.js](lib/news-brief.js) from
-live Yahoo Finance + Google News data. The script picks the section label based on
-the current UTC time, commits the change, and pushes to `main`.
-
-| Cron (UTC)              | Days        | Label produced  | Roughly       |
-| ----------------------- | ----------- | --------------- | ------------- |
-| `0 12 * * 1-5`          | Mon–Fri     | `"Pre-Market"`  | 7am EST / 8am EDT |
-| `0 22 * * 1-5`          | Mon–Fri     | `"After Close"` | 5pm EST / 6pm EDT |
-| `0 15 * * 0,6`          | Sat / Sun   | `"Today"`       | 10am EST / 11am EDT |
-
-### Enabling the action on your repo
-
-1. **Push the repo to GitHub.** The workflow is committed in `.github/workflows/`, so it
-   activates automatically as soon as the repo exists on GitHub. You don't need to
-   configure anything in the GitHub UI — `permissions: contents: write` is declared in
-   the workflow itself and uses the auto-provisioned `GITHUB_TOKEN`.
-
-2. **Confirm Actions are enabled.** Repo → Settings → Actions → General → "Allow all
-   actions and reusable workflows". (On a brand-new repo this is on by default.)
-
-3. **Confirm workflow write permissions.** Repo → Settings → Actions → General →
-   "Workflow permissions" → must be set to **Read and write permissions** so the
-   workflow can push the regenerated file. (On personal repos this is the default;
-   on org repos you may need to flip it on.)
-
-4. **Verify the first run.** From the GitHub Actions tab, pick *Refresh news brief*
-   and click *Run workflow* → main. It should take ~10 seconds, push a commit, and the
-   brief panel will reflect the latest data on the next deploy.
-
-### Local / manual refresh
-
-```bash
-npm run refresh-brief        # regenerates lib/news-brief.js from live data
-git add lib/news-brief.js && git commit -m "chore: refresh brief"
-git push                     # triggers your normal deploy (Vercel etc.)
-```
-
-No API keys required — the script uses only public Yahoo Finance + Google News RSS
-endpoints. Cost: $0.
-
-> **GitHub cron isn't precise.** Scheduled workflows can fire 5–30 minutes late
-> during peak hours, and may be skipped entirely if a repo sees no activity for 60
-> days (GitHub disables cron-only workflows on dormant repos). Re-enable via the
-> Actions UI if that happens.
-
 ## What it includes
 
 ### Main page
@@ -248,8 +200,6 @@ endpoints. Cost: $0.
   to a sort of the trending list. If the whole live feed is down, sample figures are shown
   with a notice.
 - **Watchlist** — price, change and mini chart per symbol, saved to the account.
-- **Daily brief** — served from [lib/news-brief.js](lib/news-brief.js), refreshed by a GitHub
-  Action (see *"Auto-refresh schedule"*). Set `NEWS_BRIEFS = []` to hide it.
 - **Latest news** ([components/market-news.jsx](components/market-news.jsx)) — Google News
   headlines for the top trending tickers.
 
@@ -353,7 +303,6 @@ lib/
   format.js                 Shared number / date formatting
   db.js                     Turso (libSQL) — users + watchlist persistence
   auth-options.js           NextAuth providers + callbacks (Google + Credentials)
-  news-brief.js             Static daily news brief — edit by hand or via Claude Code
 pages/
   index.js                  Home page (SSR'd trending board)
   _app.js                   App shell wrapped in <SessionProvider>
@@ -372,11 +321,6 @@ pages/
       register.js           Email/password sign-up endpoint
 styles/
   globals.css               All styles (no CSS framework)
-scripts/
-  refresh-news-brief.mjs    Regenerates lib/news-brief.js from live Yahoo + Google News
-.github/
-  workflows/
-    refresh-brief.yml       Cron workflow that runs the refresh script + commits
 ```
 
 ## Data sources
