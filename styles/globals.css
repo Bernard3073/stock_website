@@ -3153,3 +3153,23 @@ html[lang="zh-TW"] .income-table :is(th, td) { white-space: nowrap; }
   .ideas-columns { grid-template-columns: 1fr; }
   .ideas-sectors li { grid-template-columns: 120px 1fr 24px; }
 }
+
+.copy-claude { display: grid; gap: 12px; }
+.copy-claude .ideas-start > p { flex: 1 1 260px; }
+.copy-claude-status { color: var(--ink); font-weight: 600; }
+.copy-claude a { color: inherit; text-underline-offset: 3px; }
+.copy-claude summary { width: fit-content; cursor: pointer; font-weight: 600; }
+
+.copy-claude textarea {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper-strong);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+}

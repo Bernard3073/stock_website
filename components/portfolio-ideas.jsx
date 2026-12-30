@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatAge, formatMoney } from "../lib/format";
 import { getPriceSignal } from "../lib/fair-value";
 import { useI18n } from "../lib/i18n";
+import { CopyForClaude } from "./copy-for-claude";
 import { LABELS, useSignals } from "./watchlist-signals";
 
 function Points({ title, points, onSelect }) {
@@ -89,7 +90,7 @@ function IdeaList({ ideas, watchlist, onSelect, onToggle }) {
 }
 
 /** Claude's analysis of the watchlist and stocks that could join it. */
-export function PortfolioIdeas({ watchlist, onSelect, onToggle }) {
+export function PortfolioIdeas({ stocks, watchlist, onSelect, onToggle }) {
   const { t, lang, locale } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -130,18 +131,14 @@ export function PortfolioIdeas({ watchlist, onSelect, onToggle }) {
 
   return (
     <div className="ideas">
-      {!data && !error && <p className="factor-note" role="status">{t("Loading…")}</p>}
-
-      {data && !data.enabled && !report && (
-        <p className="factor-note">{t("AI ideas are not set up on this site yet.")}</p>
-      )}
+      <CopyForClaude stocks={stocks} />
 
       {data?.enabled && (
         <div className="ideas-start">
           <p>
             {report
               ? t("Analysis from {time}.", { time: formatAge(data.createdAt, Date.now(), t, locale) })
-              : t("Claude can look at your watchlist as a group and suggest other stocks to research.")}{" "}
+              : t("Or run the analysis here on the site.")}{" "}
             {report && data.outdated && t("Your watchlist has changed since then.")}
           </p>
           <button type="button" className="ideas-run" onClick={run} disabled={isRunning}>
@@ -194,9 +191,9 @@ export function PortfolioIdeas({ watchlist, onSelect, onToggle }) {
         </>
       )}
 
-      <p className="factor-note">
+      {(data?.enabled || report) && <p className="factor-note">
         {t("Written by Claude, an AI, which can be wrong or out of date. Prices and signals come from this site. These are ideas to research, not personal advice. Only your watchlist symbols and public market data are sent, never your name, email or notes.")}
-      </p>
+      </p>}
     </div>
   );
 }

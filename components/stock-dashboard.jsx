@@ -699,7 +699,12 @@ export default function StockDashboard({ initialData, indices = [], topGainers =
           {activeBoard?.id === "signals" ? (
             <WatchlistSignals stocks={watchlistStocks} onSelect={loadStockRecommendation} />
           ) : activeBoard?.id === "ideas" ? (
-            <PortfolioIdeas watchlist={watchlist} onSelect={loadStockRecommendation} onToggle={toggleWatchlist} />
+            <PortfolioIdeas
+              stocks={watchlistStocks}
+              watchlist={watchlist}
+              onSelect={loadStockRecommendation}
+              onToggle={toggleWatchlist}
+            />
           ) : (
           <StockTable
             stocks={activeBoard ? activeBoard.stocks : []}

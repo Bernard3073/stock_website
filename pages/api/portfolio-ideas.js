@@ -21,7 +21,8 @@ export default async function handler(request, response) {
   const userId = session?.user?.id;
   if (!userId) return response.status(401).json({ message: "Sign in to use AI ideas." });
 
-  const enabled = Boolean(process.env.ANTHROPIC_API_KEY);
+  // Off unless asked for, because it costs money; "Copy for Claude" works without it.
+  const enabled = process.env.AI_IDEAS === "on" && Boolean(process.env.ANTHROPIC_API_KEY);
   const lang = normalizeLang(request.query.lang);
   let runId = null;
   try {

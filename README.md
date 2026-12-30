@@ -30,7 +30,8 @@ optional. Add the following to `.env.local` in the project root:
 | `NEXTAUTH_URL`           | Public URL of the site, e.g. `http://localhost:3000` in dev.                                       | **Required** in production |
 | `GOOGLE_CLIENT_ID`       | OAuth client id from Google Cloud Console. Without it the "Continue with Google" button is hidden. | Optional  |
 | `GOOGLE_CLIENT_SECRET`   | OAuth client secret matching the above.                                                            | Optional  |
-| `ANTHROPIC_API_KEY`      | Claude API key from the [Claude Console](https://platform.claude.com/). Without it AI ideas are off. | Optional  |
+| `ANTHROPIC_API_KEY`      | Claude API key from the [Claude Console](https://platform.claude.com/). Used only with `AI_IDEAS=on`. | Optional  |
+| `AI_IDEAS`               | Set to `on` to let signed-in users run the paid analysis on the site. Off by default.               | Optional  |
 | `AI_RUNS_PER_DAY`        | Most AI analyses the whole site may run in 24 hours. Defaults to 20 (each account gets 3).          | Optional  |
 
 A starter `.env.local`:
@@ -166,7 +167,7 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
    | `NEXTAUTH_URL`          | your Vercel URL, e.g. `https://your-app.vercel.app` |
    | `GOOGLE_CLIENT_ID`      | (optional) Google OAuth client id                   |
    | `GOOGLE_CLIENT_SECRET`  | (optional) Google OAuth client secret               |
-   | `ANTHROPIC_API_KEY`     | (optional) Claude API key, turns on AI ideas        |
+   | `ANTHROPIC_API_KEY`     | (optional) Claude API key, used with `AI_IDEAS=on`  |
 
 3. **Update Google Cloud Console** (only if using Google sign-in) — add the production
    URL to both Authorized JavaScript origins and Authorized redirect URIs on your OAuth
@@ -206,8 +207,9 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
 - **My buy / sell signals** ([components/watchlist-signals.jsx](components/watchlist-signals.jsx)) — a tab
   for signed-in users that compares each watchlist price with its buy range: Buy in or below it, Sell
   more than 20% above fair value, Hold between, no signal without a range.
-- **AI ideas** ([lib/portfolio-ideas.js](lib/portfolio-ideas.js)) — Claude reviews the watchlist as a group and
-  suggests other stocks. Runs only on a button press, is saved per account and language, and is limited
+- **AI ideas** ([components/copy-for-claude.jsx](components/copy-for-claude.jsx)) — "Copy for Claude" copies the
+  watchlist, this site's figures and instructions, then opens claude.ai to paste them. No API key needed.
+  With `AI_IDEAS=on` the site can also run the analysis itself ([lib/portfolio-ideas.js](lib/portfolio-ideas.js)). That runs only on a button press, is saved per account and language, and is limited
   per day. Suggested tickers are checked against Yahoo and shown with the site's own signal.
 - **Latest news** ([components/market-news.jsx](components/market-news.jsx)) — Google News
   headlines for the top trending tickers.
@@ -308,7 +310,8 @@ lib/
   factor-grades.js          Grades, quant rating, bull/bear case, dividends, earnings outlook
   analytics.js              Recommendation scoring + client-side event logger
   fair-value.js             Fair value estimate + buy range
-  portfolio-ideas.js        Claude API call behind the AI ideas tab
+  claude-prompt.js          Text that "Copy for Claude" puts on the clipboard
+  portfolio-ideas.js        Claude API call behind the AI ideas tab (off by default)
   spark.js                  Intraday mini-chart data + index list
   format.js                 Shared number / date formatting
   db.js                     Turso (libSQL) — users + watchlist persistence
