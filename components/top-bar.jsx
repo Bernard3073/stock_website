@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Link from "next/link";
+import { LanguageToggle } from "./language-toggle";
+import { StockSearch } from "./stock-search";
+import { formatMoney, formatPercent, getChangeTone } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 
 const THEME_STORAGE_KEY = "market-current-theme";
 
@@ -40,27 +44,6 @@ function MoonIcon() {
   );
 }
 
-function formatMoney(value) {
-  if (typeof value !== "number") return "--";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: value >= 100 ? 2 : 3
-  }).format(value);
-}
-
-function formatPercent(value) {
-  if (typeof value !== "number") return "--";
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function getChangeTone(change) {
-  if (typeof change !== "number") return "neutral";
-  if (change > 0) return "up";
-  if (change < 0) return "down";
-  return "neutral";
-}
-
 function StockDropdownRow({ stock, onSelect }) {
   const tone = getChangeTone(stock.marketChangePercent);
   return (
@@ -80,6 +63,7 @@ function StockDropdownRow({ stock, onSelect }) {
 }
 
 export function TopBar({ watchlistStocks, onStockSelect }) {
+  const { t } = useI18n();
   const { data: session, status } = useSession();
   const [openMenu, setOpenMenu] = useState(null);
   const [theme, setTheme] = useState("light");
@@ -143,7 +127,9 @@ export function TopBar({ watchlistStocks, onStockSelect }) {
           Market Current
         </a>
 
-        <nav className="top-bar-nav" aria-label="Saved stocks">
+        <StockSearch onSelect={selectStock} />
+
+        <nav className="top-bar-nav" aria-label={t("Saved stocks")}>
           {sections.map((section) => {
             const isOpen = openMenu === section.key;
             return (
@@ -155,7 +141,7 @@ export function TopBar({ watchlistStocks, onStockSelect }) {
                   aria-expanded={isOpen}
                   aria-haspopup="true"
                 >
-                  <span>{section.label}</span>
+                  <span>{t(section.label)}</span>
                   <span className="top-bar-count">{section.stocks.length}</span>
                   <svg
                     className={`top-bar-chevron${isOpen ? " flipped" : ""}`}
@@ -169,7 +155,7 @@ export function TopBar({ watchlistStocks, onStockSelect }) {
                 {isOpen && (
                   <div className="top-bar-dropdown" role="menu">
                     {section.stocks.length === 0 ? (
-                      <div className="top-bar-empty">{section.emptyMessage}</div>
+                      <div className="top-bar-empty">{t(section.emptyMessage)}</div>
                     ) : (
                       section.stocks.map((stock) => (
                         <StockDropdownRow
@@ -186,12 +172,14 @@ export function TopBar({ watchlistStocks, onStockSelect }) {
           })}
         </nav>
 
+        <LanguageToggle />
+
         <button
           type="button"
           className="top-bar-theme-toggle"
           onClick={toggleTheme}
-          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-          title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          aria-label={t(theme === "dark" ? "Switch to light theme" : "Switch to dark theme")}
+          title={t(theme === "dark" ? "Switch to light theme" : "Switch to dark theme")}
         >
           {theme === "dark" ? <SunIcon /> : <MoonIcon />}
         </button>
@@ -218,14 +206,14 @@ export function TopBar({ watchlistStocks, onStockSelect }) {
               className="top-bar-signout-btn"
               onClick={() => signOut({ callbackUrl: "/" })}
             >
-              Sign out
+              {t("Sign out")}
             </button>
           </div>
         ) : status === "loading" ? (
           <span className="top-bar-signin-placeholder" aria-hidden="true">…</span>
         ) : (
           <Link href="/login" className="top-bar-signin-btn">
-            Sign in
+            {t("Sign in")}
           </Link>
         )}
       </div>

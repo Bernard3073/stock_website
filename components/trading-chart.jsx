@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n";
 
 const W = 600;
 const PAD = { top: 10, right: 16, left: 56, bottom: 22 };
@@ -53,23 +54,23 @@ function fmtPrice(v) {
   }).format(v);
 }
 
-function fmtVol(v) {
+function fmtVol(v, locale) {
   if (v == null) return "--";
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+  return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(v);
 }
 
-function fmtDate(ts, range = "1mo") {
+function fmtDate(ts, range, locale) {
   const d = new Date(ts);
   if (range === "1d") {
-    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
   }
   if (range === "5d") {
-    return d.toLocaleDateString("en-US", { weekday: "short", hour: "numeric" });
+    return d.toLocaleDateString(locale, { weekday: "short", hour: "numeric" });
   }
   if (range === "5y" || range === "max") {
-    return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+    return d.toLocaleDateString(locale, { month: "short", year: "numeric" });
   }
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
 const RANGES = [
@@ -85,6 +86,7 @@ const RANGES = [
 ];
 
 export function CandlestickChart({ history, currentRange, onRangeChange, isLoading }) {
+  const { t, locale } = useI18n();
   const svgRef = useRef(null);
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
@@ -150,7 +152,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
     const idxs = [];
     for (let i = 0; i < n; i += step) idxs.push(i);
     if (idxs[idxs.length - 1] !== n - 1) idxs.push(n - 1);
-    return idxs.map(i => ({ label: fmtDate(history[i].time, currentRange), x: xOf(i) }));
+    return idxs.map(i => ({ label: fmtDate(history[i].time, currentRange, locale), x: xOf(i) }));
   }, [history, n, xOf, currentRange]);
 
   function handleMouseMove(e) {
@@ -177,7 +179,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
               onClick={() => onRangeChange(r.value)}
               disabled={isLoading}
             >
-              {r.label}
+              {t(r.label)}
             </button>
           ))}
         </div>
@@ -185,17 +187,17 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
         <div className="chart-ohlc-bar">
           {hovered ? (
             <>
-              <span className="ohlc-date">{fmtDate(hovered.time, currentRange)}</span>
-              <span>O <strong>{fmtPrice(hovered.open)}</strong></span>
-              <span>H <strong>{fmtPrice(hovered.high)}</strong></span>
-              <span>L <strong>{fmtPrice(hovered.low)}</strong></span>
+              <span className="ohlc-date">{fmtDate(hovered.time, currentRange, locale)}</span>
+              <span>{t("O")} <strong>{fmtPrice(hovered.open)}</strong></span>
+              <span>{t("H")} <strong>{fmtPrice(hovered.high)}</strong></span>
+              <span>{t("L")} <strong>{fmtPrice(hovered.low)}</strong></span>
               <span style={{ color: hovered.close >= hovered.open ? "var(--teal)" : "var(--red)" }}>
-                C <strong>{fmtPrice(hovered.close)}</strong>
+                {t("C")} <strong>{fmtPrice(hovered.close)}</strong>
               </span>
-              <span className="ohlc-vol">Vol <strong>{fmtVol(hovered.volume)}</strong></span>
+              <span className="ohlc-vol">{t("Vol")} <strong>{fmtVol(hovered.volume, locale)}</strong></span>
             </>
           ) : (
-            <span className="ohlc-hint">Hover for OHLC data</span>
+            <span className="ohlc-hint">{t("Hover for OHLC data")}</span>
           )}
         </div>
       </div>
@@ -203,7 +205,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
       <div className="chart-svg-wrap">
         {isLoading && (
           <div className="chart-loading-overlay">
-            <span>Loading chart data…</span>
+            <span>{t("Loading chart data…")}</span>
           </div>
         )}
 
@@ -216,28 +218,28 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
           onMouseLeave={() => setHoveredIndex(null)}
         >
           {/* Panel backgrounds */}
-          <rect x={PAD.left} y={VOL_Y} width={CHART_W} height={VOL_H} fill="rgba(17,32,26,0.025)" />
-          <rect x={PAD.left} y={RSI_Y} width={CHART_W} height={RSI_H} fill="rgba(17,32,26,0.025)" />
+          <rect x={PAD.left} y={VOL_Y} width={CHART_W} height={VOL_H} fill="rgba(var(--ink-rgb),0.025)" />
+          <rect x={PAD.left} y={RSI_Y} width={CHART_W} height={RSI_H} fill="rgba(var(--ink-rgb),0.025)" />
 
           {/* Horizontal grid */}
           {priceLabels.map(({ y }, i) => (
             <line key={i}
               x1={PAD.left} y1={y} x2={W - PAD.right} y2={y}
-              stroke="rgba(17,32,26,0.07)" strokeWidth="1" />
+              stroke="rgba(var(--ink-rgb),0.07)" strokeWidth="1" />
           ))}
 
           {/* Price labels */}
           {priceLabels.map(({ price, y }, i) => (
             <text key={i}
               x={PAD.left - 5} y={y + 4}
-              textAnchor="end" fontSize="10" fill="#59685f">
+              textAnchor="end" fontSize="10" fill="var(--muted)">
               {price >= 1000 ? `${(price / 1000).toFixed(1)}k` : price.toFixed(price >= 100 ? 0 : 2)}
             </text>
           ))}
 
           {/* Panel labels */}
-          <text x={PAD.left + 3} y={VOL_Y + 10} fontSize="8.5" fill="#59685f" opacity="0.55">VOL</text>
-          <text x={PAD.left + 3} y={RSI_Y + 10} fontSize="8.5" fill="#59685f" opacity="0.55">RSI 14</text>
+          <text x={PAD.left + 3} y={VOL_Y + 10} fontSize="8.5" fill="var(--muted)" opacity="0.55">VOL</text>
+          <text x={PAD.left + 3} y={RSI_Y + 10} fontSize="8.5" fill="var(--muted)" opacity="0.55">RSI 14</text>
 
           {/* RSI reference lines (70 / 50 / 30) */}
           {[70, 50, 30].map(level => (
@@ -245,11 +247,11 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
               <line
                 x1={PAD.left} y1={rsiToY(level)}
                 x2={W - PAD.right} y2={rsiToY(level)}
-                stroke={level === 50 ? "rgba(17,32,26,0.07)" : "rgba(17,32,26,0.13)"}
+                stroke={level === 50 ? "rgba(var(--ink-rgb),0.07)" : "rgba(var(--ink-rgb),0.13)"}
                 strokeWidth="1"
                 strokeDasharray={level === 50 ? "3,3" : "2,2"}
               />
-              <text x={W - PAD.right + 2} y={rsiToY(level) + 4} fontSize="8" fill="#59685f" opacity="0.6">
+              <text x={W - PAD.right + 2} y={rsiToY(level) + 4} fontSize="8" fill="var(--muted)" opacity="0.6">
                 {level}
               </text>
             </g>
@@ -260,7 +262,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
             if (d.open == null || d.close == null || d.high == null || d.low == null) return null;
             const x = xOf(i);
             const isGreen = d.close >= d.open;
-            const color = isGreen ? "#1d8b84" : "#b54a33";
+            const color = isGreen ? "var(--teal)" : "var(--red)";
             const bodyTop = priceToY(Math.max(d.open, d.close));
             const bodyBot = priceToY(Math.min(d.open, d.close));
             const bodyH = Math.max(bodyBot - bodyTop, 1);
@@ -284,7 +286,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
           {/* SMA 20 */}
           {smaPath && (
             <path d={smaPath} fill="none"
-              stroke="#f07d3a" strokeWidth="1.5" opacity="0.85"
+              stroke="var(--orange)" strokeWidth="1.5" opacity="0.85"
               vectorEffect="non-scaling-stroke" />
           )}
 
@@ -301,7 +303,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
                 y={VOL_Y + VOL_H - barH}
                 width={bodyW}
                 height={barH}
-                fill={isGreen ? "rgba(29,139,132,0.58)" : "rgba(181,74,51,0.58)"}
+                fill={isGreen ? "rgba(var(--teal-rgb),0.58)" : "rgba(var(--red-rgb),0.58)"}
                 opacity={dimmed ? 0.3 : 0.9}
               />
             );
@@ -310,15 +312,15 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
           {/* RSI line */}
           {rsiPath && (
             <path d={rsiPath} fill="none"
-              stroke="#d6b261" strokeWidth="1.5"
+              stroke="var(--gold)" strokeWidth="1.5"
               vectorEffect="non-scaling-stroke" />
           )}
 
           {/* Section dividers */}
           <line x1={PAD.left} y1={VOL_Y - 5} x2={W - PAD.right} y2={VOL_Y - 5}
-            stroke="rgba(17,32,26,0.1)" strokeWidth="1" />
+            stroke="rgba(var(--ink-rgb),0.1)" strokeWidth="1" />
           <line x1={PAD.left} y1={RSI_Y - 5} x2={W - PAD.right} y2={RSI_Y - 5}
-            stroke="rgba(17,32,26,0.1)" strokeWidth="1" />
+            stroke="rgba(var(--ink-rgb),0.1)" strokeWidth="1" />
 
           {/* Crosshair */}
           {hx != null && (
@@ -326,25 +328,25 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
               <line
                 x1={hx} y1={MAIN_Y}
                 x2={hx} y2={RSI_Y + RSI_H}
-                stroke="rgba(17,32,26,0.22)" strokeWidth="1" strokeDasharray="4,3"
+                stroke="rgba(var(--ink-rgb),0.22)" strokeWidth="1" strokeDasharray="4,3"
               />
               {hovered?.close != null && (
                 <>
                   <line
                     x1={PAD.left} y1={priceToY(hovered.close)}
                     x2={W - PAD.right} y2={priceToY(hovered.close)}
-                    stroke="rgba(17,32,26,0.16)" strokeWidth="1" strokeDasharray="3,3"
+                    stroke="rgba(var(--ink-rgb),0.16)" strokeWidth="1" strokeDasharray="3,3"
                   />
                   <rect
                     x={0} y={priceToY(hovered.close) - 9}
                     width={PAD.left - 3} height={17}
-                    fill={hovered.close >= hovered.open ? "rgba(29,139,132,0.18)" : "rgba(181,74,51,0.18)"}
+                    fill={hovered.close >= hovered.open ? "rgba(var(--teal-rgb),0.18)" : "rgba(var(--red-rgb),0.18)"}
                     rx="3"
                   />
                   <text
                     x={PAD.left - 6} y={priceToY(hovered.close) + 5}
                     textAnchor="end" fontSize="10" fontWeight="600"
-                    fill={hovered.close >= hovered.open ? "#1d8b84" : "#b54a33"}>
+                    fill={hovered.close >= hovered.open ? "var(--teal)" : "var(--red)"}>
                     {hovered.close.toFixed(hovered.close >= 100 ? 2 : 3)}
                   </text>
                 </>
@@ -352,7 +354,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
               {hoveredRsi != null && (
                 <text
                   x={W - PAD.right + 2} y={rsiToY(hoveredRsi) + 4}
-                  fontSize="9" fontWeight="600" fill="#d6b261">
+                  fontSize="9" fontWeight="600" fill="var(--gold)">
                   {hoveredRsi.toFixed(0)}
                 </text>
               )}
@@ -362,7 +364,7 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
           {/* Date labels */}
           {dateLabels.map(({ label, x }, i) => (
             <text key={i} x={x} y={H - 5}
-              textAnchor="middle" fontSize="10" fill="#59685f">
+              textAnchor="middle" fontSize="10" fill="var(--muted)">
               {label}
             </text>
           ))}
@@ -371,20 +373,20 @@ export function CandlestickChart({ history, currentRange, onRangeChange, isLoadi
 
       <div className="chart-legend">
         <span className="chart-legend-item">
-          <span className="chart-legend-swatch" style={{ background: "#f07d3a" }} />
+          <span className="chart-legend-swatch" style={{ background: "var(--orange)" }} />
           SMA 20
         </span>
         <span className="chart-legend-item">
-          <span className="chart-legend-swatch" style={{ background: "#d6b261" }} />
+          <span className="chart-legend-swatch" style={{ background: "var(--gold)" }} />
           RSI 14
         </span>
         <span className="chart-legend-item">
-          <span className="chart-legend-swatch" style={{ background: "#1d8b84" }} />
-          Bullish
+          <span className="chart-legend-swatch" style={{ background: "var(--teal)" }} />
+          {t("Bullish")}
         </span>
         <span className="chart-legend-item">
-          <span className="chart-legend-swatch" style={{ background: "#b54a33" }} />
-          Bearish
+          <span className="chart-legend-swatch" style={{ background: "var(--red)" }} />
+          {t("Bearish")}
         </span>
       </div>
     </div>

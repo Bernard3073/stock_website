@@ -237,53 +237,26 @@ endpoints. Cost: $0.
 
 ## What it includes
 
-### Top bar
-A sticky top bar gives one-click access to three categories of stocks. Each is a
-dropdown that lists symbols, current price, and day change; clicking any row opens
-the full analysis modal for that stock.
+### Main page
+- **Top bar** — search for any stock or ETF (press `/` to focus, arrows + Enter to pick)
+  opens its analysis; plus the watchlist menu, theme toggle and account.
+- **Index strip** ([components/market-strip.jsx](components/market-strip.jsx)) — S&P 500,
+  Nasdaq, Dow Jones, Russell 2000 and VIX with today's chart.
+- **Board** ([components/stock-table.jsx](components/stock-table.jsx)) — Trending, Top Gainers
+  and Most Active tabs in one table: price, change, today's chart, volume, day range, and a
+  star that adds the stock to the watchlist. If a screener is unavailable, its tab falls back
+  to a sort of the trending list. If the whole live feed is down, sample figures are shown
+  with a notice.
+- **Watchlist** — price, change and mini chart per symbol, saved to the account.
+- **Daily brief** — served from [lib/news-brief.js](lib/news-brief.js), refreshed by a GitHub
+  Action (see *"Auto-refresh schedule"*). Set `NEWS_BRIEFS = []` to hide it.
+- **Latest news** ([components/market-news.jsx](components/market-news.jsx)) — Google News
+  headlines for the top trending tickers.
 
-- **Watchlist** — the user's saved symbols (synced live from the server-side DB)
-- **Top Gainers** — top % movers today from Yahoo's `day_gainers` screener
-- **Most Active** — highest-volume tickers today from Yahoo's `most_actives` screener
-
-If the screener endpoint is unavailable, both lists transparently fall back to a
-sort of the trending board (by % change for gainers, by volume for most actives) so
-the dropdowns are never empty.
-
-### Daily market board
-- Server-side Yahoo Finance fetch of trending US tickers via `getServerSideProps`.
-- Curated fallback list when the live feed is unreachable.
-- Each stock card is fully clickable (and keyboard-focusable with Enter/Space) —
-  clicking anywhere on a card opens the full analysis modal with the chart,
-  recommendation, analyst insights, income statement, and the latest 6 news
-  headlines. The Track button stays on the card and doesn't trigger the modal.
-- Type-ahead symbol search backed by Yahoo Finance's search endpoint.
-
-### Right sidebar
-- **Watchlist** with notes — synced live to your account in the Turso DB (see Accounts & watchlist persistence below).
-- **Trending** preview — the top 5 trending tickers from the board, click to open the analysis modal.
-- **Top Gainers** preview — top 5 movers from the Yahoo `day_gainers` screener.
-
-### Latest Hot News
-- **Daily Brief** — static summary panel served from [lib/news-brief.js](lib/news-brief.js).
-  No API key, no per-page-load cost. The file exports `NEWS_BRIEFS` (array of
-  `{label, text}`) and is **auto-refreshed by a GitHub Action** three times a day
-  ([.github/workflows/refresh-brief.yml](.github/workflows/refresh-brief.yml) — see
-  *"Auto-refresh schedule"* below). To refresh manually, run
-  `npm run refresh-brief` and commit the result.
-
-  Labels:
-  - **Trading day** (Mon–Fri): `"Pre-Market"` (before 18:00 UTC) or `"After Close"`
-    (18:00 UTC and later) — the workflow chooses based on current UTC time.
-  - **Non-trading day** (weekend, market holiday): one `"Today"` entry covering
-    overnight/weekend activity (mostly crypto + futures).
-  - Set `NEWS_BRIEFS = []` and commit to hide the panel.
-- **Headline grid** — up to 12 fresh Google News headlines across the top trending
-  tickers, interleaved (alternating symbols) for visual variety. Each card shows the
-  stock chip (clickable → opens analysis modal) and the headline (external link).
+Mini charts load after the page from `/api/spark`, so they never delay the first render.
 
 ### Stock analysis modal
-Clicking **View Analysis & Recommendation** on any stock opens a detailed panel containing:
+Clicking any stock opens a detailed panel containing:
 
 - **TradingView-style chart** ([components/trading-chart.jsx](components/trading-chart.jsx))
   - OHLC candlesticks (green = bullish close, red = bearish close)
@@ -297,12 +270,21 @@ Clicking **View Analysis & Recommendation** on any stock opens a detailed panel 
 - **Latest News** (at the bottom of the modal) — up to 6 fresh headlines for the
   selected symbol pulled from Google News RSS at modal-open time. Range tab switches
   don't refetch the headlines (the chart is re-fetched with `skipNews=true`).
-- **Factor Grades** ([lib/factor-grades.js](lib/factor-grades.js)) — A+ to F for Valuation,
-  Growth, Profitability, Momentum and EPS Revisions, in the style of Seeking Alpha but
-  computed from Yahoo data on fixed (not sector-relative) scales. Equities only.
-- **Seeking Alpha links** ([lib/seeking-alpha.js](lib/seeking-alpha.js)) — links out to the
-  ticker's pages. Don't embed their articles, ratings or RSS feed: the terms prohibit
-  publishing them on a public site.
+- **Ratings** ([lib/factor-grades.js](lib/factor-grades.js)) — A+ to F for Valuation, Growth,
+  Profitability, Momentum and EPS Revisions; an overall 1-5 quant rating (their average) next
+  to the Wall Street consensus; and a bull / bear case generated from the same numbers.
+  Everything is computed from Yahoo data on fixed (not sector-relative) scales, equities only.
+  Seeking Alpha inspired the format; none of its content is used, and its terms prohibit
+  republishing it.
+- **Reasonable buy range** ([lib/fair-value.js](lib/fair-value.js)) — fair value is the middle of
+  up to three estimates (peer median forward P/E, the stock's own usual P/E, analyst median
+  target less 10%); companies with no expected profit use peer median price/sales instead of
+  P/E and are always low confidence. The range is 10-25% below it. Needs at least two estimates, and is
+  flagged low confidence when they differ by over 1.75x; over 2.5x, no range is given. Served with the peers from `/api/peers`.
+- **Earnings** — next report date, EPS and revenue estimates, estimate revisions, past surprises.
+- **Dividends** — yield, dates, yearly payouts, and Safety / Growth / Yield grades.
+- **Peers** (`/api/peers`) — the five largest US-listed companies in
+  the same industry, with the same ratings side by side.
 - **Analyst Insights** ([components/analyst-insights.jsx](components/analyst-insights.jsx))
   - Recommendation badge: Strong Buy / Buy / Hold / Underperform / Sell
   - 1.0–5.0 average rating gauge with the mean position marked on a colored scale
@@ -347,16 +329,28 @@ changes — the same DB serves both.
 ```
 components/
   stock-dashboard.jsx       Main board + watchlist + analysis modal
-  top-bar.jsx               Sticky nav with Watchlist / Top Gainers / Most Active menus
+  top-bar.jsx               Sticky header: search, watchlist menu, theme, account
+  stock-search.jsx          Top bar search
+  market-strip.jsx          Index cards
+  stock-table.jsx           Trending / gainers / most active table
+  market-news.jsx           Headline list
+  sparkline.jsx             Mini intraday chart
   trading-chart.jsx         Candlestick + SMA + Volume + RSI SVG chart
   analyst-insights.jsx      Analyst rating badge, rating gauge, price targets, distribution
-  factor-grades.jsx         Factor grade list + Seeking Alpha links
+  factor-grades.jsx         Grade badge + graded factor list
+  ratings.jsx               Quant / Wall Street rating cards, bull and bear case
+  earnings-section.jsx      Estimates and past surprises
+  dividends-section.jsx     Dividend facts, grades and yearly payouts
+  buy-range.jsx             Reasonable buy range card
+  peers-section.jsx         Industry peer comparison table
   financials-section.jsx    Revenue/earnings chart, EPS table, income statement table
 lib/
   stocks.js                 Yahoo Finance data layer (quotes, history, fundamentals)
-  factor-grades.js          Valuation/Growth/Profitability/Momentum/Revisions grades
-  seeking-alpha.js          Yahoo symbol -> Seeking Alpha page links
+  factor-grades.js          Grades, quant rating, bull/bear case, dividends, earnings outlook
   analytics.js              Recommendation scoring + client-side event logger
+  fair-value.js             Fair value estimate + buy range
+  spark.js                  Intraday mini-chart data + index list
+  format.js                 Shared number / date formatting
   db.js                     Turso (libSQL) — users + watchlist persistence
   auth-options.js           NextAuth providers + callbacks (Google + Credentials)
   news-brief.js             Static daily news brief — edit by hand or via Claude Code
@@ -368,6 +362,8 @@ pages/
   api/
     trending.js             /api/trending — refresh the board
     quote.js                /api/quote — single-symbol quote
+    peers.js                /api/peers — industry peers with ratings
+    spark.js                /api/spark — intraday mini charts for many symbols
     search.js               /api/search — symbol type-ahead
     analytics.js            /api/analytics — chart history + recommendation + fundamentals
     watchlist.js            /api/watchlist — load / save the signed-in user's watchlist
@@ -392,6 +388,7 @@ All data comes directly from Yahoo Finance's public endpoints; no API key is req
   `query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=day_gainers|most_actives`
   (falls back to a derived sort of the trending board if the screener errors)
 - **Chart / OHLC history:** `query1.finance.yahoo.com/v8/finance/chart/<symbol>`
+- **Mini charts / indices:** `query1.finance.yahoo.com/v8/finance/spark` (max 20 symbols per call)
 - **Symbol search:** `query1.finance.yahoo.com/v1/finance/search`
 - **Fundamentals + analyst data:**
   `query1.finance.yahoo.com/v10/finance/quoteSummary/<symbol>` with modules
@@ -407,3 +404,10 @@ All data comes directly from Yahoo Finance's public endpoints; no API key is req
 - No external chart library — all charts are hand-rolled SVG so the bundle stays small.
 - The analytics endpoint accepts `?range=1w|1m|3m` and `?skipFundamentals=true` (the
   range tabs use the latter to avoid re-fetching financials on every range switch).
+
+## Languages
+
+The site is in English and Traditional Chinese. The switch in the top bar saves the choice in a cookie,
+so the server renders the right language. Text lives in `lib/zh-tw.js`, keyed by the English it replaces;
+new English text needs an entry there, or it stays in English. Chinese headlines come from Google News
+Taiwan, and company descriptions are only available in English.

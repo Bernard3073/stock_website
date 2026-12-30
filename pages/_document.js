@@ -1,3 +1,4 @@
+import { normalizeLang } from "../lib/lang";
 import { Html, Head, Main, NextScript } from "next/document";
 
 // Inlined and run synchronously before React hydrates to avoid a flash
@@ -18,9 +19,9 @@ const themeInitScript = `
 })();
 `;
 
-export default function Document() {
+export default function Document({ __NEXT_DATA__: data }) {
   return (
-    <Html lang="en">
+    <Html lang={normalizeLang(data?.props?.pageProps?.lang)}>
       <Head />
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

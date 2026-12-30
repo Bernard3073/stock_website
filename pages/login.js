@@ -4,11 +4,15 @@ import { useRouter } from "next/router";
 import { useState } from "react";
 import { signIn, getProviders, useSession } from "next-auth/react";
 import { useEffect } from "react";
+import { LanguageToggle } from "../components/language-toggle";
+import { LANG_COOKIE, normalizeLang } from "../lib/lang";
+import { useI18n } from "../lib/i18n";
 
-export async function getServerSideProps() {
+export async function getServerSideProps({ req }) {
   const providers = await getProviders();
   return {
     props: {
+      lang: normalizeLang(req.cookies[LANG_COOKIE]),
       hasGoogle: Boolean(providers?.google),
       providerError: null
     }
@@ -16,6 +20,7 @@ export async function getServerSideProps() {
 }
 
 export default function LoginPage({ hasGoogle }) {
+  const { t } = useI18n();
   const router = useRouter();
   const { status } = useSession();
   const [mode, setMode] = useState("signin"); // "signin" | "signup"
@@ -80,22 +85,25 @@ export default function LoginPage({ hasGoogle }) {
   return (
     <>
       <Head>
-        <title>{mode === "signin" ? "Sign in" : "Create account"} · Market Current</title>
+        <title>{`${t(mode === "signin" ? "Sign in" : "Create account")} · Market Current`}</title>
       </Head>
 
       <main className="auth-shell">
         <div className="auth-card">
-          <Link href="/" className="auth-brand">
-            <span className="auth-brand-dot" aria-hidden="true">●</span> Market Current
-          </Link>
+          <div className="auth-top">
+            <Link href="/" className="auth-brand">
+              <span className="auth-brand-dot" aria-hidden="true">●</span> Market Current
+            </Link>
+            <LanguageToggle />
+          </div>
 
           <h1 className="auth-title">
-            {mode === "signin" ? "Welcome back" : "Create an account"}
+            {t(mode === "signin" ? "Welcome back" : "Create an account")}
           </h1>
           <p className="auth-subtitle">
-            {mode === "signin"
+            {t(mode === "signin"
               ? "Sign in to load your saved watchlist."
-              : "Sign up to keep your watchlist across devices."}
+              : "Sign up to keep your watchlist across devices.")}
           </p>
 
           {hasGoogle ? (
@@ -106,21 +114,20 @@ export default function LoginPage({ hasGoogle }) {
                 <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/>
                 <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
               </svg>
-              Continue with Google
+              {t("Continue with Google")}
             </button>
           ) : (
             <div className="auth-google-disabled">
-              Google sign-in is not configured. Set <code>GOOGLE_CLIENT_ID</code> and{" "}
-              <code>GOOGLE_CLIENT_SECRET</code> in <code>.env.local</code> to enable it.
+              {t("Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.local to enable it.")}
             </div>
           )}
 
-          <div className="auth-divider"><span>or</span></div>
+          <div className="auth-divider"><span>{t("or")}</span></div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
             {mode === "signup" && (
               <label className="auth-field">
-                <span>Name (optional)</span>
+                <span>{t("Name (optional)")}</span>
                 <input
                   type="text"
                   value={name}
@@ -132,7 +139,7 @@ export default function LoginPage({ hasGoogle }) {
             )}
 
             <label className="auth-field">
-              <span>Email</span>
+              <span>{t("Email")}</span>
               <input
                 type="email"
                 value={email}
@@ -144,7 +151,7 @@ export default function LoginPage({ hasGoogle }) {
             </label>
 
             <label className="auth-field">
-              <span>Password</span>
+              <span>{t("Password")}</span>
               <input
                 type="password"
                 value={password}
@@ -156,15 +163,15 @@ export default function LoginPage({ hasGoogle }) {
               />
             </label>
 
-            {error && <p className="auth-error">{error}</p>}
+            {error && <p className="auth-error">{t(error)}</p>}
 
             <button type="submit" className="auth-submit" disabled={busy}>
-              {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+              {t(busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account")}
             </button>
           </form>
 
           <p className="auth-toggle">
-            {mode === "signin" ? "Don't have an account?" : "Already have an account?"}{" "}
+            {t(mode === "signin" ? "Don't have an account?" : "Already have an account?")}{" "}
             <button
               type="button"
               className="auth-toggle-btn"
@@ -173,11 +180,11 @@ export default function LoginPage({ hasGoogle }) {
                 setError("");
               }}
             >
-              {mode === "signin" ? "Create one" : "Sign in"}
+              {t(mode === "signin" ? "Create one" : "Sign in")}
             </button>
           </p>
 
-          <Link href="/" className="auth-back">← Back to dashboard</Link>
+          <Link href="/" className="auth-back">← {t("Back to dashboard")}</Link>
         </div>
       </main>
     </>

@@ -1,4 +1,5 @@
 import { generateRecommendation } from "../../lib/analytics";
+import { normalizeLang } from "../../lib/lang";
 import { getStockQuoteWithHistory } from "../../lib/stocks";
 
 export default async function handler(request, response) {
@@ -28,7 +29,8 @@ export default async function handler(request, response) {
   try {
     const payload = await getStockQuoteWithHistory(symbol, yRange, {
       skipFundamentals,
-      skipNews
+      skipNews,
+      lang: normalizeLang(request.query.lang)
     });
     const analysis = generateRecommendation(payload.stock);
 
@@ -40,7 +42,9 @@ export default async function handler(request, response) {
       history: payload.history,
       chartRange: payload.chartRange,
       fundamentals: payload.fundamentals ?? null,
-      factorGrades: payload.factorGrades ?? null,
+      ratings: payload.ratings ?? null,
+      dividends: payload.dividends ?? null,
+      earnings: payload.earnings ?? null,
       news: payload.news ?? null
     });
   } catch (error) {

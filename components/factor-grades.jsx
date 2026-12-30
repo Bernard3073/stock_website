@@ -1,30 +1,38 @@
 "use client";
 
-import { getSeekingAlphaLinks } from "../lib/seeking-alpha";
+import { useI18n } from "../lib/i18n";
 
-export function FactorGrades({ factors }) {
-  if (!factors) return null;
+export function GradeBadge({ grade, small = false }) {
+  const { t } = useI18n();
+  return (
+    <span
+      className={`factor-grade ${grade ? `grade-${grade[0].toLowerCase()}` : "grade-none"}${small ? " small" : ""}`}
+      aria-label={grade ? t("Grade {grade}", { grade }) : t("Not graded")}
+    >
+      {grade || "–"}
+    </span>
+  );
+}
+
+export function FactorList({ title, factors, note }) {
+  const { t } = useI18n();
+  if (!factors || factors.length === 0) return null;
 
   return (
     <section className="factor-section">
-      <h3>Factor Grades</h3>
+      <h3>{t(title)}</h3>
       <ul className="factor-list">
         {factors.map((factor) => (
           <li key={factor.id} className="factor-row">
-            <span
-              className={`factor-grade ${factor.grade ? `grade-${factor.grade[0].toLowerCase()}` : "grade-none"}`}
-              aria-label={factor.grade ? `Grade ${factor.grade}` : "Not graded"}
-            >
-              {factor.grade || "–"}
-            </span>
+            <GradeBadge grade={factor.grade} />
             <div className="factor-body">
-              <h4>{factor.label}</h4>
-              {!factor.grade && <p className="factor-note">Not enough data to grade</p>}
+              <h4>{t(factor.label)}</h4>
+              {!factor.grade && <p className="factor-note">{t("Not enough data to grade")}</p>}
               <dl className="factor-metrics">
                 {factor.metrics.map((m) => (
                   <div key={m.label}>
-                    <dt>{m.label}</dt>
-                    <dd>{m.value}</dd>
+                    <dt>{t(m.label)}</dt>
+                    <dd>{t(m.value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -32,29 +40,7 @@ export function FactorGrades({ factors }) {
           </li>
         ))}
       </ul>
-      <p className="factor-note">
-        Our own grades, calculated from Yahoo Finance data. They are not Seeking Alpha ratings.
-        Every company is graded on the same scale, with no adjustment for its sector.
-      </p>
-    </section>
-  );
-}
-
-export function SeekingAlphaLinks({ symbol, isEquity }) {
-  const links = getSeekingAlphaLinks(symbol, isEquity);
-  if (links.length === 0) return null;
-
-  return (
-    <section className="factor-section">
-      <h3>{symbol} on Seeking Alpha</h3>
-      <div className="sa-links">
-        {links.map((link) => (
-          <a key={link.href} href={link.href} target="_blank" rel="noreferrer">
-            {link.label} ↗
-          </a>
-        ))}
-      </div>
-      <p className="factor-note">Some pages need a Seeking Alpha subscription.</p>
+      {note && <p className="factor-note">{t(note)}</p>}
     </section>
   );
 }

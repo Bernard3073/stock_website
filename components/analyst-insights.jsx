@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../lib/i18n";
+
 const RECOMMENDATION_LABELS = {
   strong_buy: "Strong Buy",
   buy: "Buy",
@@ -49,6 +51,7 @@ function clampPercent(value) {
 }
 
 function RatingGauge({ mean }) {
+  const { t } = useI18n();
   const position = clampPercent(((mean - 1) / 4) * 100);
 
   return (
@@ -64,7 +67,7 @@ function RatingGauge({ mean }) {
       </div>
       <div className="rating-gauge-labels">
         {GAUGE_LABELS.map((label) => (
-          <span key={label}>{label}</span>
+          <span key={label}>{t(label)}</span>
         ))}
       </div>
     </div>
@@ -72,13 +75,14 @@ function RatingGauge({ mean }) {
 }
 
 function PriceTargetBar({ current, low, mean, high }) {
+  const { t } = useI18n();
   const range = high - low;
   if (range <= 0) {
     return (
       <div className="price-target-fallback">
-        <div><span>Low</span><strong>{fmtMoney(low)}</strong></div>
-        <div><span>Mean</span><strong>{fmtMoney(mean)}</strong></div>
-        <div><span>High</span><strong>{fmtMoney(high)}</strong></div>
+        <div><span>{t("Low")}</span><strong>{fmtMoney(low)}</strong></div>
+        <div><span>{t("Mean")}</span><strong>{fmtMoney(mean)}</strong></div>
+        <div><span>{t("High")}</span><strong>{fmtMoney(high)}</strong></div>
       </div>
     );
   }
@@ -90,25 +94,25 @@ function PriceTargetBar({ current, low, mean, high }) {
     <div className="price-target-bar">
       <div className="ptb-track">
         {meanPos != null && (
-          <div className="ptb-marker mean" style={{ left: `${meanPos}%` }} title={`Mean ${fmtMoney(mean)}`}>
+          <div className="ptb-marker mean" style={{ left: `${meanPos}%` }} title={t("Mean {v}", { v: fmtMoney(mean) })}>
             <span className="ptb-marker-line" />
-            <span className="ptb-marker-label">Mean {fmtMoney(mean)}</span>
+            <span className="ptb-marker-label">{t("Mean {v}", { v: fmtMoney(mean) })}</span>
           </div>
         )}
         {currentPos != null && (
-          <div className="ptb-marker current" style={{ left: `${currentPos}%` }} title={`Now ${fmtMoney(current)}`}>
+          <div className="ptb-marker current" style={{ left: `${currentPos}%` }} title={t("Now {v}", { v: fmtMoney(current) })}>
             <span className="ptb-marker-dot" />
-            <span className="ptb-marker-label below">Now {fmtMoney(current)}</span>
+            <span className="ptb-marker-label below">{t("Now {v}", { v: fmtMoney(current) })}</span>
           </div>
         )}
       </div>
       <div className="ptb-endpoints">
         <div>
-          <span>Low</span>
+          <span>{t("Low")}</span>
           <strong>{fmtMoney(low)}</strong>
         </div>
         <div className="right">
-          <span>High</span>
+          <span>{t("High")}</span>
           <strong>{fmtMoney(high)}</strong>
         </div>
       </div>
@@ -117,6 +121,7 @@ function PriceTargetBar({ current, low, mean, high }) {
 }
 
 function TrendDistribution({ trend }) {
+  const { t } = useI18n();
   const current = trend.find((t) => t.period === "0m") || trend[0];
   if (!current) return null;
 
@@ -135,7 +140,7 @@ function TrendDistribution({ trend }) {
     <div className="rec-trend">
       {buckets.map((b) => (
         <div key={b.key} className="rec-trend-row">
-          <span className="rec-trend-label">{b.label}</span>
+          <span className="rec-trend-label">{t(b.label)}</span>
           <div className="rec-trend-bar-wrap">
             <div
               className={`rec-trend-bar ${b.className}`}
@@ -146,13 +151,14 @@ function TrendDistribution({ trend }) {
         </div>
       ))}
       {total > 0 && (
-        <p className="rec-trend-total">{total} analyst {total === 1 ? "opinion" : "opinions"} this month</p>
+        <p className="rec-trend-total">{t("{n} analyst opinions this month", { n: total })}</p>
       )}
     </div>
   );
 }
 
 export function AnalystInsights({ analyst }) {
+  const { t } = useI18n();
   if (!analyst) return null;
 
   const recKey = analyst.recommendationKey || recommendationFromMean(analyst.recommendationMean);
@@ -173,21 +179,20 @@ export function AnalystInsights({ analyst }) {
 
   return (
     <div className="analyst-section">
-      <h3>Analyst Insights</h3>
+      <h3>{t("Analyst Insights")}</h3>
 
       <div className="analyst-header">
-        {hasRating && <div className={`analyst-rec-badge ${badgeClass}`}>{label}</div>}
+        {hasRating && <div className={`analyst-rec-badge ${badgeClass}`}>{t(label)}</div>}
         {analyst.numberOfAnalysts != null && analyst.numberOfAnalysts > 0 && (
           <p className="analyst-source">
-            Based on {analyst.numberOfAnalysts} analyst{" "}
-            {analyst.numberOfAnalysts === 1 ? "opinion" : "opinions"}
+            {t("Based on {n} analyst opinions", { n: analyst.numberOfAnalysts })}
           </p>
         )}
       </div>
 
       {analyst.recommendationMean != null && (
         <div className="analyst-block">
-          <h4>Average Rating</h4>
+          <h4>{t("Average Rating")}</h4>
           <RatingGauge mean={analyst.recommendationMean} />
         </div>
       )}
@@ -195,10 +200,10 @@ export function AnalystInsights({ analyst }) {
       {hasTargets && (analyst.targetLow != null || analyst.targetHigh != null) && (
         <div className="analyst-block">
           <div className="analyst-block-header">
-            <h4>Price Targets</h4>
+            <h4>{t("Price Targets")}</h4>
             {upside != null && (
               <span className={`analyst-upside ${upside > 0 ? "up" : upside < 0 ? "down" : ""}`}>
-                {fmtPercent(upside)} to mean
+                {t("{v} to mean", { v: fmtPercent(upside) })}
               </span>
             )}
           </div>
@@ -213,7 +218,7 @@ export function AnalystInsights({ analyst }) {
 
       {hasTrend && (
         <div className="analyst-block">
-          <h4>Recommendation Distribution</h4>
+          <h4>{t("Recommendation Distribution")}</h4>
           <TrendDistribution trend={analyst.trend} />
         </div>
       )}

@@ -8,13 +8,22 @@ import { CandlestickChart } from "./trading-chart";
 import { FinancialsSection } from "./financials-section";
 import { TopBar } from "./top-bar";
 import { AnalystInsights } from "./analyst-insights";
-import { FactorGrades, SeekingAlphaLinks } from "./factor-grades";
-import { getSeekingAlphaLinks } from "../lib/seeking-alpha";
+import { MarketNews } from "./market-news";
+import { MarketStrip } from "./market-strip";
+import { Sparkline } from "./sparkline";
+import { StockTable } from "./stock-table";
+import { formatAge, formatCompact, formatMoney, formatNumber, formatPercent, getChangeTone } from "../lib/format";
+import { FactorList } from "./factor-grades";
+import { BullBearCase, RatingSummary } from "./ratings";
+import { EarningsSection } from "./earnings-section";
+import { DividendsSection } from "./dividends-section";
+import { BuyRange } from "./buy-range";
+import { PeersSection, usePeers } from "./peers-section";
 import CompanyLogo from "./company-logo";
 import { NEWS_BRIEFS, BRIEF_GENERATED_AT } from "../lib/news-brief";
+import { useI18n } from "../lib/i18n";
 
 const SYNC_DEBOUNCE_MS = 600;
-const TICKER_SIZE = 15;
 
 function watchlistObjectToArray(map) {
   return Object.entries(map).map(([symbol, entry]) => ({
@@ -36,61 +45,16 @@ function watchlistArrayToObject(items) {
   return result;
 }
 
-function formatMoney(value) {
-  if (typeof value !== "number") {
-    return "--";
-  }
-
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: value >= 100 ? 2 : 3
-  }).format(value);
-}
-
-function formatPercent(value) {
-  if (typeof value !== "number") {
-    return "--";
-  }
-
-  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function formatCompact(value) {
-  if (typeof value !== "number") {
-    return "--";
-  }
-
-  return new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 1
-  }).format(value);
-}
-
-function getChangeTone(change) {
-  if (typeof change !== "number") {
-    return "neutral";
-  }
-
-  if (change > 0) {
-    return "up";
-  }
-
-  if (change < 0) {
-    return "down";
-  }
-
-  return "neutral";
-}
-
 function ModalTabbedContent({
   recommendationData,
   chartRange,
   onRangeChange,
   isLoadingChart,
   activeTab,
-  setActiveTab
+  setActiveTab,
+  onSelectStock
 }) {
+  const { t, lang, locale } = useI18n();
   const fundamentals = recommendationData.fundamentals;
   const analyst = fundamentals?.analystInsights || null;
   const companyProfile = fundamentals?.companyProfile || null;
@@ -101,37 +65,42 @@ function ModalTabbedContent({
   const hasFundamentals = Boolean(
     fundamentals &&
       ((fundamentals.annualIncome && fundamentals.annualIncome.length > 0) ||
-        (fundamentals.quarterlyEarnings && fundamentals.quarterlyEarnings.length > 0) ||
         (fundamentals.annualFinancials && fundamentals.annualFinancials.length > 0))
   );
   const hasNews = newsItems.length > 0;
   const hasSignals = Array.isArray(recommendationData.signals) && recommendationData.signals.length > 0;
   const hasReasoning = Boolean(recommendationData.reasoning);
-  const factorGrades = recommendationData.factorGrades;
-  const hasSeekingAlpha = getSeekingAlphaLinks(recommendationData.symbol, false).length > 0;
+  const { ratings, dividends, earnings } = recommendationData;
+  const pastEarnings = fundamentals?.quarterlyEarnings || [];
+  const peers = usePeers(recommendationData.symbol, Boolean(ratings));
 
   const tabs = [
     { id: "summary", label: "Summary", show: true },
-    { id: "news", label: hasNews ? `News (${newsItems.length})` : "News", show: hasNews },
-    { id: "analysis", label: "Analysis", show: Boolean(factorGrades) || hasAnalyst || hasSignals || hasReasoning || hasSeekingAlpha },
-    { id: "financials", label: "Financials", show: hasFundamentals }
-  ].filter((t) => t.show);
+    { id: "analysis", label: "Ratings", show: Boolean(ratings) || hasAnalyst || hasSignals },
+    { id: "earnings", label: "Earnings", show: Boolean(earnings) || pastEarnings.length > 0 },
+    { id: "dividends", label: "Dividends", show: Boolean(dividends) },
+    { id: "peers", label: "Peers", show: Boolean(ratings) },
+    { id: "financials", label: "Financials", show: hasFundamentals },
+    { id: "news", label: "News", show: hasNews }
+  ].filter((tab) => tab.show);
 
-  const currentTab = tabs.some((t) => t.id === activeTab) ? activeTab : "summary";
+  // Indices are quoted in points, not dollars.
+  const formatPrice = recommendationData.symbol?.startsWith("^") ? formatNumber : formatMoney;
+  const currentTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : "summary";
 
   return (
     <div className="recommendation-content">
       <div className="modal-tabs" role="tablist">
-        {tabs.map((t) => (
+        {tabs.map((tab) => (
           <button
-            key={t.id}
+            key={tab.id}
             type="button"
             role="tab"
-            aria-selected={currentTab === t.id}
-            className={`modal-tab${currentTab === t.id ? " active" : ""}`}
-            onClick={() => setActiveTab(t.id)}
+            aria-selected={currentTab === tab.id}
+            className={`modal-tab${currentTab === tab.id ? " active" : ""}`}
+            onClick={() => setActiveTab(tab.id)}
           >
-            {t.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>
@@ -139,6 +108,8 @@ function ModalTabbedContent({
       <div className="modal-tab-panel" role="tabpanel">
         {currentTab === "summary" && (
           <div className="modal-tab-stack">
+            <RatingSummary rating={ratings?.rating} analyst={analyst} />
+            {ratings && <BuyRange state={peers} />}
             <CandlestickChart
               history={recommendationData.history || []}
               currentRange={chartRange}
@@ -147,25 +118,25 @@ function ModalTabbedContent({
             />
 
             <div className="recommendation-metrics">
-              <h3>Stock Metrics</h3>
+              <h3>{t("Stock Metrics")}</h3>
               <div className="metrics-grid">
                 <div className="metric">
-                  <span>Current Price</span>
-                  <strong>{formatMoney(recommendationData.indicators.price)}</strong>
+                  <span>{t("Current Price")}</span>
+                  <strong>{formatPrice(recommendationData.indicators.price)}</strong>
                 </div>
                 <div className="metric">
-                  <span>Day Change</span>
+                  <span>{t("Day Change")}</span>
                   <strong className={getChangeTone(recommendationData.indicators.dayChange) === "up" ? "up" : "down"}>
                     {formatPercent(recommendationData.indicators.dayChange)}
                   </strong>
                 </div>
                 <div className="metric">
-                  <span>Volume</span>
-                  <strong>{formatCompact(recommendationData.indicators.volume)}</strong>
+                  <span>{t("Volume")}</span>
+                  <strong>{formatCompact(recommendationData.indicators.volume, locale)}</strong>
                 </div>
                 {recommendationData.indicators.pe && (
                   <div className="metric">
-                    <span>P/E Ratio</span>
+                    <span>{t("P/E Ratio")}</span>
                     <strong>{recommendationData.indicators.pe.toFixed(2)}</strong>
                   </div>
                 )}
@@ -174,23 +145,23 @@ function ModalTabbedContent({
 
             {hasProfile && (
               <div className="company-profile">
-                <h3>Company Profile</h3>
+                <h3>{t("Company Profile")}</h3>
                 <div className="company-profile-grid">
                   {companyProfile.sector && (
                     <div className="company-profile-field">
-                      <span>Sector</span>
+                      <span>{t("Sector")}</span>
                       <strong>{companyProfile.sector}</strong>
                     </div>
                   )}
                   {companyProfile.industry && (
                     <div className="company-profile-field">
-                      <span>Industry</span>
+                      <span>{t("Industry")}</span>
                       <strong>{companyProfile.industry}</strong>
                     </div>
                   )}
                   {(companyProfile.city || companyProfile.country) && (
                     <div className="company-profile-field">
-                      <span>Headquarters</span>
+                      <span>{t("Headquarters")}</span>
                       <strong>
                         {[companyProfile.city, companyProfile.state, companyProfile.country]
                           .filter(Boolean)
@@ -200,7 +171,7 @@ function ModalTabbedContent({
                   )}
                   {companyProfile.fullTimeEmployees != null && (
                     <div className="company-profile-field">
-                      <span>Employees</span>
+                      <span>{t("Employees")}</span>
                       <strong>
                         {new Intl.NumberFormat("en-US").format(companyProfile.fullTimeEmployees)}
                       </strong>
@@ -208,7 +179,7 @@ function ModalTabbedContent({
                   )}
                   {companyProfile.website && (
                     <div className="company-profile-field">
-                      <span>Website</span>
+                      <span>{t("Website")}</span>
                       <a
                         className="company-profile-link"
                         href={companyProfile.website}
@@ -220,18 +191,22 @@ function ModalTabbedContent({
                     </div>
                   )}
                 </div>
+                {companyProfile.longBusinessSummary && lang !== "en" && (
+                  <p className="factor-note">{t("The description below is only available in English.")}</p>
+                )}
                 {companyProfile.longBusinessSummary && (
-                  <p className="company-profile-summary">
+                  <p className="company-profile-summary" lang="en">
                     {companyProfile.longBusinessSummary}
                   </p>
                 )}
               </div>
             )}
 
-            {hasReasoning && (
+            {/* The day-trading summary is only for symbols we cannot rate, like ETFs. */}
+            {hasReasoning && !ratings && (
               <div className="recommendation-reasoning">
-                <h3>At a Glance</h3>
-                <p>{recommendationData.reasoning}</p>
+                <h3>{t("At a Glance")}</h3>
+                <p>{t(recommendationData.reasoning)}</p>
               </div>
             )}
           </div>
@@ -240,9 +215,9 @@ function ModalTabbedContent({
         {currentTab === "news" && hasNews && (
           <div className="modal-news-section">
             <div className="modal-news-header">
-              <h3>Latest News</h3>
+              <h3>{t("Latest News")}</h3>
               <span className="modal-news-count">
-                {newsItems.length} {newsItems.length === 1 ? "headline" : "headlines"}
+                {newsItems.length === 1 ? t("1 headline") : t("{n} headlines", { n: newsItems.length })}
               </span>
             </div>
             <div className="modal-news-list">
@@ -257,7 +232,7 @@ function ModalTabbedContent({
                   <span className="modal-news-title">{item.title}</span>
                   <span className="modal-news-meta">
                     {item.source}
-                    {item.publishedAt ? ` · ${item.publishedAt}` : ""}
+                    {item.publishedAt ? ` · ${formatAge(item.publishedAt, Date.now(), t, locale)}` : ""}
                   </span>
                 </a>
               ))}
@@ -267,14 +242,19 @@ function ModalTabbedContent({
 
         {currentTab === "analysis" && (
           <div className="modal-tab-stack">
-            <FactorGrades factors={factorGrades} />
-            <SeekingAlphaLinks symbol={recommendationData.symbol} isEquity={Boolean(factorGrades)} />
-            {hasSignals && (
+            <RatingSummary rating={ratings?.rating} analyst={analyst} />
+            <BullBearCase thesis={ratings?.thesis} />
+            <FactorList
+              title="Factor grades"
+              factors={ratings?.factors}
+              note="Calculated from Yahoo Finance data. Every company is graded on the same scale, with no adjustment for its sector."
+            />
+            {hasSignals && !ratings && (
               <div className="recommendation-signals">
-                <h3>Key Signals</h3>
+                <h3>{t("Key Signals")}</h3>
                 <ul>
                   {recommendationData.signals.map((signal, idx) => (
-                    <li key={idx}>• {signal}</li>
+                    <li key={idx}>• {t(signal)}</li>
                   ))}
                 </ul>
               </div>
@@ -283,29 +263,38 @@ function ModalTabbedContent({
           </div>
         )}
 
+        {currentTab === "earnings" && <EarningsSection earnings={earnings} history={pastEarnings} />}
+
+        {currentTab === "dividends" && <DividendsSection dividends={dividends} />}
+
+        {currentTab === "peers" && (
+          <PeersSection symbol={recommendationData.symbol} state={peers} onSelect={onSelectStock} />
+        )}
+
         {currentTab === "financials" && (
           <FinancialsSection fundamentals={fundamentals} />
         )}
       </div>
 
       <div className="recommendation-disclaimer">
-        <p>💡 This is an automated analysis for educational purposes only. Always do your own research before making investment decisions.</p>
+        <p>💡 {t("This is an automated analysis for educational purposes only. Always do your own research before making investment decisions.")}</p>
       </div>
     </div>
   );
 }
 
-export default function StockDashboard({ initialData, topGainers = [], mostActives = [] }) {
-  const [board, setBoard] = useState(initialData);
+export default function StockDashboard({ initialData, indices = [], topGainers = [], mostActives = [] }) {
+  const { t, lang, locale } = useI18n();
+  const board = initialData;
+  const [news, setNews] = useState({ lang: board.lang, items: board.news || [] });
+  const [sparks, setSparks] = useState({});
+  const [updatedAt, setUpdatedAt] = useState("");
   const [watchlist, setWatchlist] = useState({});
-  const [query, setQuery] = useState("");
   const [boardTab, setBoardTab] = useState("trending");
   const [symbolInput, setSymbolInput] = useState("");
   const [symbolSuggestions, setSymbolSuggestions] = useState([]);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isAddingSymbol, setIsAddingSymbol] = useState(false);
   const [isSearchingSymbols, setIsSearchingSymbols] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
   const [watchlistMessage, setWatchlistMessage] = useState("");
   const [selectedStock, setSelectedStock] = useState(null);
   const [recommendationData, setRecommendationData] = useState(null);
@@ -436,85 +425,79 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
     return boardTabs.find((tab) => tab.id === boardTab) || boardTabs[0] || null;
   }, [boardTabs, boardTab]);
 
-  const visibleStocks = useMemo(() => {
-    const stocks = activeBoard ? activeBoard.stocks : [];
-    const normalizedQuery = query.trim().toLowerCase();
-
-    if (!normalizedQuery) {
-      return stocks;
+  const boardStocks = useMemo(() => {
+    const bySymbol = new Map();
+    for (const stock of [...board.stocks, ...topGainers, ...mostActives]) {
+      if (stock?.symbol && !bySymbol.has(stock.symbol)) bySymbol.set(stock.symbol, stock);
     }
-
-    return stocks.filter((stock) => {
-      return (
-        stock.symbol.toLowerCase().includes(normalizedQuery) ||
-        (stock.shortName || "").toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [activeBoard, query]);
-
-  const watchlistItems = useMemo(() => {
-    return Object.entries(watchlist)
-      .map(([symbol, entry]) => {
-        const marketEntry = board.stocks.find((stock) => stock.symbol === symbol);
-
-        return {
-          symbol,
-          note: entry.note,
-          addedAt: entry.addedAt,
-          stock: marketEntry
-        };
-      })
-      .sort((left, right) => right.addedAt.localeCompare(left.addedAt));
-  }, [board.stocks, watchlist]);
-
-  const watchlistStocks = useMemo(() => {
-    return watchlistItems.map((item) => ({
-      symbol: item.symbol,
-      shortName: item.stock?.shortName || item.symbol,
-      regularMarketPrice: item.stock?.regularMarketPrice,
-      marketChangePercent: item.stock?.marketChangePercent,
-      regularMarketVolume: item.stock?.regularMarketVolume,
-      regularMarketDayLow: item.stock?.regularMarketDayLow,
-      regularMarketDayHigh: item.stock?.regularMarketDayHigh
-    }));
-  }, [watchlistItems]);
-
-  const hotNews = useMemo(() => board.news || [], [board.news]);
-
-  const tickerStocks = useMemo(() => {
-    const seen = new Set();
-    const combined = [];
-    for (const stock of [...board.stocks, ...(topGainers || []), ...(mostActives || [])]) {
-      if (!stock || !stock.symbol || seen.has(stock.symbol)) continue;
-      if (typeof stock.regularMarketPrice !== "number") continue;
-      seen.add(stock.symbol);
-      combined.push(stock);
-    }
-    return combined.slice(0, TICKER_SIZE);
+    return [...bySymbol.values()];
   }, [board.stocks, topGainers, mostActives]);
 
-  async function refreshBoard() {
-    setIsRefreshing(true);
-    setStatusMessage("");
+  const sparkKey = useMemo(() => {
+    const symbols = new Set([...boardStocks.map((s) => s.symbol), ...Object.keys(watchlist)]);
+    return [...symbols].sort().join(",");
+  }, [boardStocks, watchlist]);
 
-    try {
-      const response = await fetch("/api/trending", { cache: "no-store" });
+  // Mini charts load after the page so they never delay the first render. They
+  // also supply prices for watchlist symbols that are not on today's board.
+  useEffect(() => {
+    if (!sparkKey) return undefined;
+    const controller = new AbortController();
+    fetch(`/api/spark?symbols=${encodeURIComponent(sparkKey)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => payload && setSparks((current) => ({ ...current, ...payload.sparks })))
+      .catch(() => {}); // charts are optional; the table works without them
+    return () => controller.abort();
+  }, [sparkKey]);
 
-      if (!response.ok) {
-        throw new Error("The live market feed did not respond.");
-      }
+  // The server sends headlines in the page's language; switching fetches the other set.
+  useEffect(() => {
+    if (lang === news.lang) return undefined;
+    const controller = new AbortController();
+    const symbols = board.stocks.slice(0, 6).map((stock) => stock.symbol).join(",");
+    fetch(`/api/news?symbols=${encodeURIComponent(symbols)}&lang=${lang}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => payload && setNews({ lang, items: payload.news }))
+      .catch(() => {}); // the headlines already shown stay
+    return () => controller.abort();
+  }, [lang, news.lang, board.stocks]);
 
-      const payload = await response.json();
-      setBoard(payload);
-      setStatusMessage("Board refreshed with the latest market snapshot.");
-    } catch (error) {
-      setStatusMessage(
-        error instanceof Error ? error.message : "Unable to refresh the market board."
-      );
-    } finally {
-      setIsRefreshing(false);
+  // Formatted in the visitor's time zone, so only after hydration.
+  useEffect(() => {
+    setUpdatedAt(
+      new Date(board.fetchedAt).toLocaleString(lang === "en" ? undefined : locale, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      })
+    );
+  }, [board.fetchedAt, lang, locale]);
+
+  useEffect(() => {
+    if (!selectedStock) return undefined;
+    function closeOnEscape(event) {
+      if (event.key === "Escape") closeRecommendation();
     }
-  }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [selectedStock]);
+
+  const watchlistStocks = useMemo(() => {
+    return Object.entries(watchlist)
+      .sort(([, left], [, right]) => right.addedAt.localeCompare(left.addedAt))
+      .map(([symbol]) => {
+        const stock = boardStocks.find((entry) => entry.symbol === symbol);
+        const spark = sparks[symbol];
+        return {
+          ...stock,
+          symbol,
+          shortName: stock?.shortName || symbol,
+          regularMarketPrice: stock?.regularMarketPrice ?? spark?.price,
+          marketChangePercent: stock?.marketChangePercent ?? spark?.changePercent
+        };
+      });
+  }, [boardStocks, sparks, watchlist]);
 
   function toggleWatchlist(symbol) {
     setWatchlist((current) => {
@@ -561,23 +544,6 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
         throw new Error(payload.message || "Unable to find that stock symbol.");
       }
 
-      setBoard((current) => {
-        const existing = current.stocks.find((stock) => stock.symbol === payload.symbol);
-
-        return {
-          ...current,
-          stocks: existing
-            ? current.stocks
-            : [
-                ...current.stocks,
-                {
-                  ...payload,
-                  rank: current.stocks.length + 1
-                }
-              ]
-        };
-      });
-
       setWatchlist((current) => ({
         ...current,
         [payload.symbol]: {
@@ -595,16 +561,6 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
     } finally {
       setIsAddingSymbol(false);
     }
-  }
-
-  function updateNote(symbol, note) {
-    setWatchlist((current) => ({
-      ...current,
-      [symbol]: {
-        ...current[symbol],
-        note
-      }
-    }));
   }
 
   function selectSuggestion(suggestion) {
@@ -653,7 +609,7 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
     });
 
     try {
-      const response = await fetch(`/api/analytics?symbol=${encodeURIComponent(stock.symbol)}`);
+      const response = await fetch(`/api/analytics?symbol=${encodeURIComponent(stock.symbol)}&lang=${lang}`);
       
       if (!response.ok) {
         throw new Error("Unable to fetch recommendation");
@@ -666,7 +622,9 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
         chartRange: data.chartRange,
         symbol: data.symbol,
         fundamentals: data.fundamentals,
-        factorGrades: data.factorGrades,
+        ratings: data.ratings,
+        dividends: data.dividends,
+        earnings: data.earnings,
         news: data.news || []
       });
       
@@ -702,122 +660,19 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
         onStockSelect={loadStockRecommendation}
       />
       <main className="page-shell" id="top">
-      {tickerStocks.length > 0 && (
-        <section className="stock-ticker" aria-label="Live stock ticker">
-          <div className="stock-ticker-track">
-            {[...tickerStocks, ...tickerStocks].map((stock, index) => (
-              <button
-                key={`${stock.symbol}-${index}`}
-                type="button"
-                className="ticker-item"
-                onClick={() => loadStockRecommendation(stock)}
-              >
-                <span className="ticker-symbol">{stock.symbol}</span>
-                <span className="ticker-price">{formatMoney(stock.regularMarketPrice)}</span>
-                <span className={`ticker-change ${getChangeTone(stock.marketChangePercent)}`}>
-                  {formatPercent(stock.marketChangePercent)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+        <h1 className="visually-hidden">{t("Market overview")}</h1>
+        <MarketStrip indices={indices} onSelect={loadStockRecommendation} />
 
-      {hotNews.length > 0 && (
-        <section className="hot-news" aria-label="Latest hot news">
-          <div className="section-heading compact">
-            <div>
-              <p className="eyebrow">Headlines now</p>
-              <h2>Latest hot news</h2>
-            </div>
-            <p className="section-meta">
-              {hotNews.length} {hotNews.length === 1 ? "story" : "stories"} across trending tickers
-            </p>
-          </div>
-          {Array.isArray(NEWS_BRIEFS) && NEWS_BRIEFS.length > 0 && (
-            <div className="hot-news-summary">
-              <div className="hot-news-summary-head">
-                <span className="hot-news-summary-badge">Daily Brief</span>
-                <span className="hot-news-summary-source">
-                  Updated {BRIEF_GENERATED_AT}
-                </span>
-              </div>
-              <div className="hot-news-summary-sections">
-                {NEWS_BRIEFS.map((brief) => (
-                  <div className="hot-news-summary-section" key={brief.label}>
-                    <span className="hot-news-summary-label">{brief.label}</span>
-                    <p className="hot-news-summary-text">{brief.text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+        {board.source === "Curated fallback list" && (
+          <p className="sample-notice" role="status">
+            {t("Live prices are unavailable right now. The board shows sample figures, not current prices.")}
+          </p>
+        )}
 
-          <div className="hot-news-grid">
-            {hotNews.map((item, idx) => {
-              const matchingStock = board.stocks.find((s) => s.symbol === item.symbol);
-              const stockForModal = matchingStock || {
-                symbol: item.symbol,
-                shortName: item.symbol
-              };
-              const tone = matchingStock
-                ? getChangeTone(matchingStock.marketChangePercent)
-                : "neutral";
-              return (
-                <article className="hot-news-card" key={`${item.symbol}-${item.link}-${idx}`}>
-                  <div className="hot-news-card-top">
-                    <button
-                      type="button"
-                      className={`hot-news-chip ${tone}`}
-                      onClick={() => loadStockRecommendation(stockForModal)}
-                      title={`Open analysis for ${item.symbol}`}
-                    >
-                      {item.symbol}
-                      {matchingStock ? (
-                        <span className="hot-news-chip-move">
-                          {formatPercent(matchingStock.marketChangePercent)}
-                        </span>
-                      ) : null}
-                    </button>
-                    <span className="hot-news-source">
-                      {item.source}
-                      {item.publishedAt ? ` · ${item.publishedAt}` : ""}
-                    </span>
-                  </div>
-                  <a
-                    className="hot-news-title"
-                    href={item.link}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {item.title}
-                  </a>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="content-grid">
-        <div className="board-column">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Today&apos;s board</p>
-              <h2>{activeBoard ? activeBoard.label : "Market board"}</h2>
-            </div>
-            <p className="section-meta">
-              Updated {new Date(board.fetchedAt).toLocaleString(undefined, {
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit"
-              })}
-            </p>
-          </div>
-
-          {boardTabs.length > 1 && (
-            <div className="board-tabs" role="tablist" aria-label="Market lists">
+        <div className="content-grid">
+        <section className="board-column" aria-label={t("Market movers")}>
+          <div className="board-header">
+            <div className="board-tabs" role="tablist" aria-label={t("Market lists")}>
               {boardTabs.map((tab) => {
                 const isActive = activeBoard && activeBoard.id === tab.id;
                 return (
@@ -829,146 +684,63 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
                     className={`board-tab${isActive ? " active" : ""}`}
                     onClick={() => setBoardTab(tab.id)}
                   >
-                    {tab.label}
-                    <span className="board-tab-count">{tab.stocks.length}</span>
+                    {t(tab.label)}
                   </button>
                 );
               })}
             </div>
-          )}
-
-          <div className="stock-grid" role="tabpanel">
-            {visibleStocks.map((stock) => {
-              const isTracked = Boolean(watchlist[stock.symbol]);
-              const tone = getChangeTone(stock.marketChangePercent);
-              const groupLabel = stock.industry || stock.sector || null;
-
-              function handleCardKeyDown(event) {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  loadStockRecommendation(stock);
-                }
-              }
-
-              return (
-                <article
-                  className="stock-card"
-                  key={stock.symbol}
-                  onClick={() => loadStockRecommendation(stock)}
-                  onKeyDown={handleCardKeyDown}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Open analysis for ${stock.symbol} ${stock.shortName}`}
-                >
-                  <div className="stock-card-top">
-                    <div className="stock-card-identity">
-                      <CompanyLogo
-                        symbol={stock.symbol}
-                        name={stock.shortName}
-                        domain={stock.domain}
-                        size={36}
-                      />
-                      <div>
-                        <div className="stock-symbol-row">
-                          <span className="stock-rank">#{stock.rank}</span>
-                          <h3>{stock.symbol}</h3>
-                        </div>
-                        <p className="stock-name">{stock.shortName}</p>
-                      </div>
-                    </div>
-
-                    {isAuthenticated ? (
-                      <button
-                        className={`track-button ${isTracked ? "tracked" : ""}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleWatchlist(stock.symbol);
-                        }}
-                      >
-                        {isTracked ? "Tracking" : "Track"}
-                      </button>
-                    ) : (
-                      <Link
-                        href="/login"
-                        className="track-button"
-                        onClick={(event) => event.stopPropagation()}
-                        title="Sign in to add this stock to your watchlist"
-                      >
-                        Sign in
-                      </Link>
-                    )}
-                  </div>
-
-                  <div className="price-row">
-                    <strong>{formatMoney(stock.regularMarketPrice)}</strong>
-                    <span className={`change-pill ${tone}`}>
-                      {formatPercent(stock.marketChangePercent)}
-                    </span>
-                  </div>
-
-                  <div className="metric-row">
-                    <div>
-                      <span>Volume</span>
-                      <strong>{formatCompact(stock.regularMarketVolume)}</strong>
-                    </div>
-                    <div>
-                      <span>Day range</span>
-                      <strong>
-                        {formatMoney(stock.regularMarketDayLow)} - {formatMoney(stock.regularMarketDayHigh)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {groupLabel ? <p className="stock-sector">{groupLabel}</p> : null}
-                </article>
-              );
-            })}
+            <p className="board-updated">{updatedAt ? t("Updated {time}", { time: updatedAt }) : ""}</p>
           </div>
-        </div>
+          <StockTable
+            stocks={activeBoard ? activeBoard.stocks : []}
+            sparks={sparks}
+            watchlist={watchlist}
+            canTrack={isAuthenticated}
+            onSelect={loadStockRecommendation}
+            onToggle={toggleWatchlist}
+          />
+        </section>
 
-        <aside className="watchlist-column">
-          <div className="section-heading compact">
-            <div>
-              <p className="eyebrow">Personal tracking</p>
-              <h2>Watchlist</h2>
-            </div>
+        <aside className="side-column">
+          <section className="side-section" aria-labelledby="watchlist-heading">
+          <div className="side-heading">
+            <h2 id="watchlist-heading">{t("Watchlist")}</h2>
             {watchlistSyncStatus ? (
-              <span className="watchlist-sync-status">{watchlistSyncStatus}</span>
+              <span className="watchlist-sync-status" role="status">{t(watchlistSyncStatus)}</span>
             ) : null}
           </div>
 
           {!isAuthenticated ? (
             <div className="watchlist-signin-card">
               <p className="watchlist-signin-headline">
-                Sign in to save your watchlist
+                {t("Sign in to save your watchlist")}
               </p>
               <p className="watchlist-signin-copy">
-                Create a free account or continue with Google to save symbols and
-                notes that follow you across devices.
+                {t("Create a free account or continue with Google to save symbols and notes that follow you across devices.")}
               </p>
               <Link href="/login" className="watchlist-signin-btn">
-                Sign in or create account
+                {t("Sign in or create account")}
               </Link>
             </div>
           ) : (
             <>
               <form className="watchlist-form" onSubmit={addSymbolToWatchlist}>
-                <label htmlFor="watchlist-symbol">Add a symbol</label>
                 <div className="watchlist-form-row">
                   <div className="watchlist-input-wrap">
                     <input
                       id="watchlist-symbol"
+                      aria-label={t("Add a symbol to your watchlist")}
                       value={symbolInput}
                       onChange={(event) => setSymbolInput(event.target.value.toUpperCase())}
                       onBlur={() => window.setTimeout(() => setSymbolSuggestions([]), 120)}
-                      placeholder="Add NVDA or type a company name"
+                      placeholder={t("Add a symbol")}
                       maxLength={32}
                       autoComplete="off"
                     />
                     {(symbolSuggestions.length > 0 || isSearchingSymbols) && (
-                      <div className="suggestions-list" role="listbox" aria-label="Stock suggestions">
+                      <div className="suggestions-list" role="listbox" aria-label={t("Stock suggestions")}>
                         {isSearchingSymbols && symbolSuggestions.length === 0 ? (
-                          <div className="suggestion-item muted">Searching...</div>
+                          <div className="suggestion-item muted">{t("Searching…")}</div>
                         ) : (
                           symbolSuggestions.map((suggestion) => (
                             <button
@@ -989,64 +761,75 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
                       </div>
                     )}
                   </div>
-                  <button className="track-button tracked" type="submit" disabled={isAddingSymbol}>
-                    {isAddingSymbol ? "Adding..." : "Add"}
+                  <button className="watchlist-add" type="submit" disabled={isAddingSymbol}>
+                    {t(isAddingSymbol ? "Adding…" : "Add")}
                   </button>
                 </div>
-                <p className="watchlist-helper">
-                  Add any symbol directly, even if it is not on today&apos;s board.
-                </p>
-                {watchlistMessage ? <p className="status-copy">{watchlistMessage}</p> : null}
+                {watchlistMessage ? <p className="status-copy">{t(watchlistMessage)}</p> : null}
               </form>
 
-              {watchlistItems.length === 0 ? (
-                <div className="empty-watchlist">
-                  <p>Add a symbol manually or track one from the board to keep it here.</p>
-                  <p>Your notes stay saved in your account for your next daily check-in.</p>
-                </div>
+              {watchlistStocks.length === 0 ? (
+                <p className="watchlist-empty">
+                  {t("Your watchlist is empty. Add a symbol above, or use the star on any stock.")}
+                </p>
               ) : (
-                <div className="watchlist-stack">
-                  {watchlistItems.map((item) => {
-                    const stock = item.stock || {
-                      symbol: item.symbol,
-                      shortName: item.symbol
-                    };
-                    return (
-                      <article className="watchlist-row" key={item.symbol}>
-                        <button
-                          type="button"
-                          className="watchlist-row-main"
-                          onClick={() => loadStockRecommendation(stock)}
-                          title={`Open analysis for ${item.symbol}`}
-                        >
-                          <span className="watchlist-row-symbol">{item.symbol}</span>
-                          <span className="watchlist-row-price">
-                            {formatMoney(item.stock?.regularMarketPrice)}
+                <ul className="watchlist-list">
+                  {watchlistStocks.map((stock) => (
+                    <li key={stock.symbol}>
+                      <button
+                        type="button"
+                        className="watchlist-item"
+                        onClick={() => loadStockRecommendation(stock)}
+                        title={t("Open analysis for {symbol}", { symbol: stock.symbol })}
+                      >
+                        <strong>{stock.symbol}</strong>
+                        <Sparkline spark={sparks[stock.symbol]} width={72} height={26} />
+                        <span className="watchlist-quote">
+                          {formatMoney(stock.regularMarketPrice)}
+                          <span className={getChangeTone(stock.marketChangePercent)}>
+                            {formatPercent(stock.marketChangePercent)}
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="watchlist-row-remove"
-                          onClick={() => toggleWatchlist(item.symbol)}
-                          aria-label={`Remove ${item.symbol} from watchlist`}
-                          title={`Remove ${item.symbol}`}
-                        >
-                          ×
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="watchlist-remove"
+                        onClick={() => toggleWatchlist(stock.symbol)}
+                        aria-label={t("Remove {symbol} from watchlist", { symbol: stock.symbol })}
+                        title={t("Remove {symbol}", { symbol: stock.symbol })}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </>
           )}
+          </section>
 
+          {NEWS_BRIEFS.length > 0 && (
+            <section className="side-section" aria-labelledby="brief-heading">
+              <div className="side-heading">
+                <h2 id="brief-heading">{t("Daily brief")}</h2>
+                <span>{BRIEF_GENERATED_AT}</span>
+              </div>
+              {NEWS_BRIEFS.map((brief) => (
+                <div className="brief" key={brief.label}>
+                  <h3>{t(brief.label)}</h3>
+                  <p>{(lang === "zh-TW" && brief.textZh) || brief.text}</p>
+                </div>
+              ))}
+            </section>
+          )}
         </aside>
-      </section>
+
+        <MarketNews items={news.items} stocks={boardStocks} onSelect={loadStockRecommendation} />
+        </div>
 
       {selectedStock && (
         <div className="recommendation-modal-overlay" onClick={closeRecommendation}>
-          <div className="recommendation-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="recommendation-modal" role="dialog" aria-modal="true" aria-label={t("{symbol} analysis", { symbol: selectedStock.symbol })} onClick={(e) => e.stopPropagation()}>
             <div className="recommendation-header">
               <div className="recommendation-identity">
                 <CompanyLogo
@@ -1060,19 +843,19 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
                 />
                 <div>
                   <h2>{selectedStock.symbol}</h2>
-                  <p>{selectedStock.shortName}</p>
+                  <p>{t(selectedStock.shortName)}</p>
                 </div>
               </div>
-              <button className="close-button" onClick={closeRecommendation}>✕</button>
+              <button className="close-button" aria-label={t("Close")} onClick={closeRecommendation}>✕</button>
             </div>
 
             {isLoadingRecommendation ? (
               <div className="recommendation-loading">
-                <p>Analyzing stock data...</p>
+                <p>{t("Analyzing stock data…")}</p>
               </div>
             ) : recommendationError ? (
               <div className="recommendation-error">
-                <p>⚠️ {recommendationError}</p>
+                <p>⚠️ {t(recommendationError)}</p>
               </div>
             ) : recommendationData ? (
               <ModalTabbedContent
@@ -1082,6 +865,7 @@ export default function StockDashboard({ initialData, topGainers = [], mostActiv
                 isLoadingChart={isLoadingChart}
                 activeTab={activeModalTab}
                 setActiveTab={setActiveModalTab}
+                onSelectStock={loadStockRecommendation}
               />
             ) : null}
           </div>
