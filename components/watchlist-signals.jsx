@@ -8,6 +8,7 @@ import { useI18n } from "../lib/i18n";
 const PARALLEL = 4; // each symbol costs the server several Yahoo requests
 const KEEP_MS = 30 * 60 * 1000; // as long as the server caches an estimate
 const ORDER = ["buy", "hold", "sell", "none", "error", "loading"];
+const FILTERS = ["buy", "hold", "sell", "none"];
 const LABELS = { buy: "Buy", hold: "Hold", sell: "Sell", none: "No signal", error: "Didn’t load" };
 
 // Outlives the component, so switching tabs does not load everything again.
@@ -67,6 +68,7 @@ export function WatchlistSignals({ stocks, onSelect }) {
   const { t } = useI18n();
   const symbols = useMemo(() => stocks.map((stock) => stock.symbol).sort(), [stocks]);
   const [results, retry] = useSignals(symbols);
+  const [filter, setFilter] = useState(null); // null shows every stock
 
   const rows = stocks
     .map((stock) => {
@@ -84,18 +86,40 @@ export function WatchlistSignals({ stocks, onSelect }) {
     );
   const count = (signal) => rows.filter((row) => row.signal === signal).length;
   const done = rows.length - count("loading");
+  // Removing the last stock of a kind from the watchlist would otherwise leave an empty table.
+  const activeFilter = filter && count(filter) > 0 ? filter : null;
+  const shown = activeFilter ? rows.filter((row) => row.signal === activeFilter) : rows;
 
   return (
     <div className="signals">
-      <p className="signals-summary" role="status">
-        {done < rows.length
-          ? t("Checking {done} of {total} stocks…", { done, total: rows.length })
-          : ["buy", "hold", "sell", "none"].map((signal) => (
-              <span key={signal}>
-                <span className={`signal ${signal}`}>{t(LABELS[signal])}</span> {count(signal)}
-              </span>
-            ))}
-      </p>
+      {done < rows.length ? (
+        <p className="signals-summary" role="status">
+          {t("Checking {done} of {total} stocks…", { done, total: rows.length })}
+        </p>
+      ) : (
+        <div className="signals-summary" role="group" aria-label={t("Filter by signal")}>
+          <button
+            type="button"
+            className="signal-filter"
+            aria-pressed={!activeFilter}
+            onClick={() => setFilter(null)}
+          >
+            {t("All")} <span>{rows.length}</span>
+          </button>
+          {FILTERS.map((signal) => (
+            <button
+              key={signal}
+              type="button"
+              className={`signal-filter ${signal}`}
+              aria-pressed={activeFilter === signal}
+              disabled={count(signal) === 0}
+              onClick={() => setFilter(activeFilter === signal ? null : signal)}
+            >
+              {t(LABELS[signal])} <span>{count(signal)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {done === rows.length && count("error") > 0 && (
         <p className="factor-note">
           {t("Didn’t load: {n}.", { n: count("error") })}{" "}
@@ -117,7 +141,7 @@ export function WatchlistSignals({ stocks, onSelect }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ stock, estimate, signal, gap, rating, name }) => {
+            {shown.map(({ stock, estimate, signal, gap, rating, name }) => {
               const range = estimate?.available;
               const shortName = [name, stock.shortName].find((text) => text && text !== stock.symbol);
               return (

@@ -2967,9 +2967,10 @@ html[lang="zh-TW"] .income-table :is(th, td) { white-space: nowrap; }
 .signals-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  min-height: 26px;
+  min-height: 36px;
   font-weight: 600;
 }
 
@@ -3013,4 +3014,37 @@ html[lang="zh-TW"] .income-table :is(th, td) { white-space: nowrap; }
   .signals-table td { padding-inline: 8px; }
 
   .signals-table th small { max-width: 13ch; }
+}
+
+.signal-filter {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.07);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signal-filter.buy { background: rgba(var(--teal-rgb), 0.14); color: var(--teal); }
+.signal-filter.sell { background: rgba(var(--red-rgb), 0.12); color: var(--red); }
+.signal-filter.hold { background: color-mix(in srgb, var(--gold) 20%, transparent); }
+.signal-filter.none { color: var(--muted); }
+
+.signal-filter:hover:not(:disabled) { border-color: rgba(var(--ink-rgb), 0.3); }
+.signal-filter[aria-pressed="true"] { border-color: currentColor; }
+.signal-filter:disabled { opacity: 0.5; cursor: default; }
+
+.signal-filter:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .signals-summary { gap: 6px; }
+
+  .signal-filter { padding: 6px 11px; font-size: 0.84rem; }
 }
