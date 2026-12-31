@@ -3184,3 +3184,12 @@ html[lang="zh-TW"] .income-table :is(th, td) { white-space: nowrap; }
 .signal-parts p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
 .signal-parts small { color: var(--muted); }
 .signal-parts a { display: block; margin-top: 4px; color: var(--ink); font-size: 0.9rem; }
+
+.signals-table td .signal-change { color: var(--ink); font-weight: 600; }
+.signal-history { margin-bottom: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.signal-history h4 { margin: 0 0 6px; font-size: 0.95rem; }
+.signal-history p { margin: 0; font-size: 0.9rem; }
+.signal-history ul { display: grid; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.signal-history li { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.signal-history .up { color: var(--teal); }
+.signal-history .down { color: var(--red); }

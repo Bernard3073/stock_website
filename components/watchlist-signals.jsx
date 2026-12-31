@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatMoney } from "../lib/format";
 import { GradeBadge } from "./factor-grades";
 import { useI18n } from "../lib/i18n";
+import { SignalChange, useSignalHistory } from "./signal-change";
 
 const PARALLEL = 4; // each symbol costs the server several Yahoo requests
 const KEEP_MS = 30 * 60 * 1000; // as long as the server caches an estimate
@@ -77,6 +78,7 @@ export function WatchlistSignals({ stocks, onSelect }) {
   const { t } = useI18n();
   const symbols = useMemo(() => stocks.map((stock) => stock.symbol).sort(), [stocks]);
   const [results, retry] = useSignals(symbols);
+  const histories = useSignalHistory();
   const [filter, setFilter] = useState(null); // null shows every stock
 
   const rows = stocks
@@ -170,6 +172,7 @@ export function WatchlistSignals({ stocks, onSelect }) {
                   <td>
                     {signal === "loading" ? "…" : <span className={`signal ${signal}`}>{t(LABELS[signal])}</span>}
                     {signal === "none" && <small>{t(estimate ? "Too little data" : "Funds have no signal")}</small>}
+                    <SignalChange history={histories[stock.symbol]} label={combined?.label} />
                     {combined?.tooExpensive && <small>{t("Good, but expensive")}</small>}
                     {combined?.lowConfidence && <small>{t("Low confidence")}</small>}
                   </td>

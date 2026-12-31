@@ -1,9 +1,16 @@
 {
-  "version": 2,
-  "builds": [
-    {
-      "src": "package.json",
-      "use": "@vercel/next"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "app/api/record-signals/route.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
-  ]
+  },
+  "schedules": {
+    "record-signals": {
+      "schedule": "30 17 * * 1-5",
+      "timezone": "America/New_York",
+      "function": "api/record-signals"
+    }
+  }
 }

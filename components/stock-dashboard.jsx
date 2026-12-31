@@ -112,7 +112,7 @@ function ModalTabbedContent({
         {currentTab === "summary" && (
           <div className="modal-tab-stack">
             <RatingSummary rating={ratings?.rating} analyst={analyst} />
-            {ratings && <SignalCard state={peers} />}
+            {ratings && <SignalCard symbol={recommendationData.symbol} state={peers} />}
             {ratings && <BuyRange state={peers} />}
             <CandlestickChart
               history={recommendationData.history || []}

@@ -207,6 +207,9 @@ your code and are tracked upstream. Plain `npm audit fix` (no flag) is safe.
 - **My buy / sell signals** ([lib/signal.js](lib/signal.js)) — a tab for signed-in users with one combined signal
   per watchlist stock, also shown in the stock window. It weighs value 35%, outlook 25%, quality 20%, debt 10%
   and headlines 10%. A stock whose price alone would be a Sell is never shown as a Buy. The cutoffs are untested.
+  A Vercel schedule ([app/api/record-signals](app/api/record-signals/route.js), 5:30 pm New York time on weekdays)
+  saves the signals, so changes such as "Hold → Buy, Dec 28" show up. After changing the rules in `lib/signal.js`,
+  raise `RULES` in [lib/signal-history.js](lib/signal-history.js) to start a new history.
 - **AI ideas** ([components/copy-for-claude.jsx](components/copy-for-claude.jsx)) — "Copy for Claude" copies the
   watchlist, this site's figures and instructions, then opens claude.ai to paste them. No API key needed.
   With `AI_IDEAS=on` the site can also run the analysis itself ([lib/portfolio-ideas.js](lib/portfolio-ideas.js)). That runs only on a button press, is saved per account and language, and is limited
@@ -311,6 +314,7 @@ lib/
   analytics.js              Recommendation scoring + client-side event logger
   fair-value.js             Fair value estimate + buy range
   signal.js                 Combined Buy / Hold / Sell signal
+  signal-history.js         Saves each watchlist stock's signal once a day and lists changes
   claude-prompt.js          Text that "Copy for Claude" puts on the clipboard
   portfolio-ideas.js        Claude API call behind the AI ideas tab (off by default)
   spark.js                  Intraday mini-chart data + index list

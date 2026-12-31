@@ -2,10 +2,11 @@
 
 import { GradeBadge } from "./factor-grades";
 import { useI18n } from "../lib/i18n";
+import { SignalHistory } from "./signal-change";
 import { LABELS, SIGNAL_PARTS } from "./watchlist-signals";
 
 /** The combined signal in the stock window. `state` is the /api/peers request. */
-export function SignalCard({ state }) {
+export function SignalCard({ symbol, state }) {
   const { t } = useI18n();
   const signal = state.data?.signal;
   if (state.status !== "done" || !signal) return null;
@@ -37,6 +38,7 @@ export function SignalCard({ state }) {
           );
         })}
       </ul>
+      <SignalHistory symbol={symbol} label={signal.label} price={state.data.fairValue?.price} />
       <p className="factor-note">
         {t("Rough, untested rules, not a prediction or personal advice. News is judged from headlines by simple word rules and can be wrong.")}
       </p>
